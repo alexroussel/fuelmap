@@ -1,5 +1,5 @@
 import { OTHER_BRAND } from '../../shared/brands';
-import type { CountryMeta, StationsFile } from '../../shared/schema';
+import { isSafeZone, type CountryMeta, type StationsFile } from '../../shared/schema';
 import { errMsg } from '../lib/http';
 import { log } from '../lib/log';
 import type { Previous } from '../lib/previous';
@@ -44,12 +44,21 @@ async function fetchValidated(previousCount: number | null): Promise<{ result: S
   return null;
 }
 
+/**
+ * Zone (département) d'une station : premier code valide parmi celui de la source, celui de la
+ * commune rattachée et celui déduit du CP. Un code inattendu de la source (qui servirait de nom de
+ * fichier) est ignoré, cf. isSafeZone.
+ */
+export function pickZone(sourceDep: string | null, communeDep: string | undefined, cp: string): string {
+  return [sourceDep, communeDep, depFromCp(cp)].find((z): z is string => !!z && isSafeZone(z)) ?? '00';
+}
+
 function enrich(result: SourceResult, geo: GeoRefs | null, brands: Awaited<ReturnType<typeof loadBrandSources>>): Station[] {
   const index = geo ? new CommuneIndex(geo.communes) : null;
   return result.stations.map((s) => {
     const commune = index?.match(s) ?? null;
     const { brand, name } = brandForStation(s.id, brands);
-    const zone = s.depCode ?? commune?.dep ?? depFromCp(s.cp) ?? '00';
+    const zone = pickZone(s.depCode, commune?.dep, s.cp);
     return { ...s, brand, name, zone, communeCode: commune?.code ?? null, regionCode: s.regionCode ?? commune?.region ?? null };
   });
 }

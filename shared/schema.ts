@@ -5,12 +5,22 @@ export const SCHEMA_VERSION = 1;
 
 export type CountryCode = 'FR' | 'ES';
 
+/**
+ * Code de zone utilisable dans un nom de fichier : département FR ("01", "2A", "974") ou
+ * province ES ("01"–"52"). Ces codes viennent des flux externes : tout autre valeur (ex. "../x")
+ * est refusée pour qu'aucun chemin ne sorte du dossier de données.
+ */
+export const isSafeZone = (zone: string): boolean => /^(\d{2,3}|2[AB])$/.test(zone);
+
 /** Arborescence publiée (relative à la racine du site). */
 export const paths = {
   meta: 'data/meta.json',
   stations: (c: CountryCode) => `data/${c.toLowerCase()}/stations.json`,
   zones: (c: CountryCode) => `data/${c.toLowerCase()}/zones.json`,
-  details: (c: CountryCode, zone: string) => `data/${c.toLowerCase()}/d/${zone}.json`,
+  details: (c: CountryCode, zone: string) => {
+    if (!isSafeZone(zone)) throw new Error(`code de zone invalide : ${JSON.stringify(zone)}`);
+    return `data/${c.toLowerCase()}/d/${zone}.json`;
+  },
 };
 
 // ---------------------------------------------------------------------------------------------

@@ -224,3 +224,20 @@ describe('buildCountryOutput', () => {
     });
   });
 });
+
+describe('codes de zone (chemins de fichiers)', () => {
+  it("n'accepte que les codes département / province", async () => {
+    const { isSafeZone, paths } = await import('../shared/schema');
+    for (const z of ['01', '2A', '2B', '974', '52']) expect(isSafeZone(z)).toBe(true);
+    for (const z of ['../x', '..', '', '38/../..', '1', '2C', 'AB', '0001']) expect(isSafeZone(z)).toBe(false);
+    expect(() => paths.details('FR', '../../etc')).toThrow(/invalide/);
+  });
+
+  it('un code de département hostile dans la source est remplacé, pas utilisé comme chemin', async () => {
+    const { pickZone } = await import('../pipeline/fr/index');
+    expect(pickZone('38', '38', '38000')).toBe('38');
+    expect(pickZone('../../www', '38', '38000')).toBe('38');
+    expect(pickZone('../../www', undefined, '20200')).toBe('2B');
+    expect(pickZone('..', undefined, 'CEDEX')).toBe('00');
+  });
+});

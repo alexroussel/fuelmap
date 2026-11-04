@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { paths, type CountryCode, type Meta, type StationsFile, type ZonesFile } from '../../shared/schema';
+import { isSafeZone, paths, type CountryCode, type Meta, type StationsFile, type ZonesFile } from '../../shared/schema';
 import { errMsg, fetchRetry } from './http';
 import { log } from './log';
 
@@ -67,6 +67,12 @@ export class Previous {
       [paths.stations(c), st],
       [paths.zones(c), zo],
     ];
+    // Fichiers venus du site publié : un code de zone inattendu annule la reprise plutôt que d'écrire
+    // un chemin hors du dossier de données.
+    if (!stations.zones.every(isSafeZone)) {
+      log.warn(`publication précédente ${c} : code de zone invalide, reprise annulée`);
+      return false;
+    }
     for (const z of stations.zones) {
       const d = await this.read(paths.details(c, z));
       if (!d) return false;

@@ -1,0 +1,94 @@
+import { useEffect, useRef } from 'preact/hooks';
+import type { Meta } from '../shared/schema';
+import { ago, int } from './format';
+
+interface Props {
+  open: boolean;
+  onClose: () => void;
+  meta: Meta;
+}
+
+/** Fenêtre « Sources, licences et confidentialité » (mentions obligatoires des licences ouvertes). */
+export function About({ open, onClose, meta }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+  }, [open]);
+
+  return (
+    <dialog ref={ref} class="about" onClose={onClose} aria-labelledby="about-title">
+      <header>
+        <h2 id="about-title">Sources, licences et confidentialité</h2>
+        <button type="button" class="close" aria-label="Fermer" onClick={onClose}>
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <h3>Données</h3>
+      <ul>
+        <li>
+          <b>Prix des carburants en France</b> : Ministère de l'Économie et des Finances (DGCCRF), flux instantané publié sur{' '}
+          <a href="https://data.economie.gouv.fr/explore/dataset/prix-des-carburants-en-france-flux-instantane-v2/" target="_blank" rel="noopener noreferrer">
+            data.economie.gouv.fr
+          </a>{' '}
+          et{' '}
+          <a href="https://www.prix-carburants.gouv.fr/rubrique/opendata/" target="_blank" rel="noopener noreferrer">
+            prix-carburants.gouv.fr
+          </a>
+          , sous{' '}
+          <a href="https://www.etalab.gouv.fr/licence-ouverte-open-licence/" target="_blank" rel="noopener noreferrer">
+            Licence Ouverte 2.0 (Etalab)
+          </a>
+          .
+        </li>
+        <li>
+          <b>Enseignes des stations</b> : référentiel «&nbsp;noms et enseignes de stations-service&nbsp;» publié sur data.gouv.fr et
+          données OpenStreetMap, © les contributeurs d'OpenStreetMap, sous licence{' '}
+          <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">
+            ODbL
+          </a>
+          .
+        </li>
+        <li>
+          <b>Découpage administratif</b> : API Géo (geo.api.gouv.fr), Licence Ouverte.
+        </li>
+        <li>
+          <b>Fond de carte</b> : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap.
+        </li>
+      </ul>
+
+      <h3>Fraîcheur</h3>
+      <ul>
+        <li>Données générées : {ago(meta.generatedAt)}.</li>
+        {Object.entries(meta.countries).map(([c, m]) => (
+          <li key={c}>
+            {c} : flux officiel {ago(m!.sourceAt ?? m!.fetchedAt)}, {int(m!.stations)} stations ({int(m!.withPrice)} avec prix).
+          </li>
+        ))}
+        <li>
+          Les prix sont déclarés par les stations elles-mêmes : ils peuvent être anciens ou erronés. Le prix affiché à la pompe fait
+          foi.
+        </li>
+      </ul>
+
+      <h3>Confidentialité</h3>
+      <ul>
+        <li>Aucun compte, aucun cookie, aucune mesure d'audience.</li>
+        <li>
+          « Autour de moi » utilise la position de l'appareil uniquement dans le navigateur : elle n'est envoyée à aucun serveur, ni
+          enregistrée, ni mise dans l'adresse de la page.
+        </li>
+        <li>Votre sélection (pays, zone, carburant, marques) est mémorisée sur cet appareil seulement.</li>
+        <li>
+          Le bouton « Rafraîchir en direct » interroge l'API officielle du ministère avec les limites de la zone affichée. Le fond
+          de carte est chargé depuis OpenFreeMap.
+        </li>
+      </ul>
+    </dialog>
+  );
+}

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#0b63ce"/>
+  <!-- pompe -->
+  <rect x="132" y="112" width="176" height="300" rx="28" fill="#ffffff"/>
+  <rect x="160" y="146" width="120" height="78" rx="12" fill="#0b63ce"/>
+  <rect x="112" y="396" width="216" height="36" rx="12" fill="#ffffff"/>
+  <!-- tuyau et pistolet -->
+  <path d="M308 196 h34 a26 26 0 0 1 26 26 v122 a22 22 0 0 0 44 0 V210 l-40 -46" fill="none" stroke="#ffffff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- goutte de prix -->
+  <circle cx="220" cy="306" r="40" fill="#2fbf71"/>
+</svg>

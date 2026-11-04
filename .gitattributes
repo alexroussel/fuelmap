@@ -1,0 +1,3 @@
+# Fins de ligne LF dans le dépôt (CI sous Linux), quel que soit le réglage Git de la machine.
+* text=auto eol=lf
+*.png binary

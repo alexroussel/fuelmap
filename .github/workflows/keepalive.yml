@@ -1,0 +1,44 @@
+# Parade contre la désactivation automatique des workflows planifiés après 60 jours sans activité
+# sur un dépôt public (DECISIONS.md D11). Deux mesures, car GitHub ne documente pas précisément ce
+# qui compte comme « activité » :
+#  1. réactivation explicite des workflows planifiés par l'API, chaque semaine ;
+#  2. si `main` n'a pas bougé depuis 45 jours, un commit vide sur une branche orpheline `keepalive`
+#     (réécrite à chaque fois : `main` ne change pas et le dépôt ne grossit pas).
+name: Maintien des tâches planifiées
+
+on:
+  schedule:
+    - cron: '23 4 * * 1' # chaque lundi, 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Réactiver les workflows planifiés
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for wf in update.yml keepalive.yml; do
+            gh api -X PUT "repos/${{ github.repository }}/actions/workflows/$wf/enable"
+            echo "$wf : actif"
+          done
+
+      - name: Activité minimale si le dépôt est inactif depuis 45 jours
+        run: |
+          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "Dernier commit sur ${{ github.ref_name }} : il y a $age jour(s)"
+          if [ "$age" -lt 45 ]; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan keepalive
+          git rm -rq --cached .
+          git commit --allow-empty -m "keepalive : activité automatique (dépôt inactif depuis $age jours)"
+          git push --force origin keepalive

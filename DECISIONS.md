@@ -1,0 +1,202 @@
+# Décisions
+
+Chaque entrée indique le choix, la raison, et ce qui permettrait de revenir dessus.
+Les faits mesurés sur lesquels elles s'appuient sont dans [docs/SOURCES.md](docs/SOURCES.md).
+
+## D1 — Hébergement : GitHub Pages + GitHub Actions (pas de Cloudflare)
+Aucune limite bloquante identifiée : minutes illimitées pour un dépôt public, site < 1 Go, déploiement par artefact (`actions/deploy-pages`), aucune donnée commitée.
+Cloudflare Pages n'apporterait rien ici : pas de cron natif sur Pages, il faudrait un Worker en plus.
+
+## D2 — Carte : MapLibre GL JS + OpenFreeMap (style « liberty »)
+Rendu WebGL des ~21 000 points en couches `circle`/`symbol`, sans éléments DOM, donc fluide sur mobile. Le clustering natif des sources GeoJSON suffit.
+Fond vectoriel sans clé ni quota, attribution automatique. Leaflet avec 21 000 marqueurs DOM est trop lent sur mobile.
+
+## D3 — Front : Vite + TypeScript + Preact (≈ 4 Ko)
+Le panneau, la liste et les popups ont assez d'état pour justifier un petit moteur de rendu, mais pas un framework lourd.
+
+## D4 — Pipeline : Node 24 + TypeScript (exécuté via `tsx`), tests Vitest
+Même langage que le front, donc **le même module de normalisation des marques et de mapping des carburants** sert au pipeline (génération) et au front (rafraîchissement en direct). Il n'est testé qu'une fois.
+
+## D5 — Horodatages FR : les `*_maj` du JSON sont en heure de Paris malgré le suffixe `+00:00`
+Vérifié par comparaison avec le XML (cf. SOURCES §1.1). On ignore l'offset, on interprète en Europe/Paris et on stocke en epoch UTC.
+Un test unitaire verrouille ce comportement. Si la DGCCRF corrige un jour l'offset, un garde-fou détecte les `maj` dans le futur et le signale dans les logs.
+
+## D6 — Sources FR : JSON ODS en principal, XML roulez-eco en secours
+Le XML instantané ne contient plus de ruptures. En mode secours, les ruptures viennent du flux quotidien de la veille et sont affichées comme telles.
+
+## D7 — Format des données publiées
+- `data/meta.json` : heure de génération, heure du flux source par pays, nombre de stations, version du schéma.
+- `data/{fr,es}/stations.json` : **toutes** les stations du pays en format colonnes compact (id, lat/lon arrondis à 5 décimales, index de marque, 6 prix des tuiles en millièmes d'euro, `maj` en minutes, bits de rupture, masque des services, zone, commune). Nécessaire pour colorer la carte en mode Pays. **Mesuré pour la France : 997 Ko bruts, 275 Ko gzip.**
+- `data/{fr,es}/d/{dep|prov}.json` : le détail (nom propre, adresse, horaires, dates de rupture, carburants hors tuiles), chargé à l'ouverture d'une popup ou au zoom. **Mesuré : 96 fichiers, médiane 4,4 Ko gzip, maximum 11 Ko.**
+- `data/{fr,es}/zones.json` : régions, départements et communes ayant une station (5 591 en France), pour l'autocomplétion. **Mesuré : 96 Ko gzip.**
+- Le format est décrit et typé dans `shared/schema.ts`, partagé par le pipeline et le front.
+- `data/{fr,es}/h/{dep|prov}.json` (V2) : historique en points de changement, encodage delta.
+
+## D8 — Ne jamais publier de données vides ou cassées
+Chaque source passe une validation : schéma, au moins 80 % du nombre de stations précédent, au moins 70 % des stations avec un prix.
+En cas d'échec, après 3 essais avec backoff, on reprend **le fichier actuellement en ligne** (téléchargé depuis l'URL Pages du site) et on le republie tel quel. `meta.json` signale alors l'état « source indisponible, données du JJ/MM HH:MM ».
+Si le site n'existe pas encore (premier déploiement), le job échoue proprement et rien n'est publié.
+
+## D9 — Persistance entre runs sans commit : `actions/cache`
+L'historique et le référentiel marques (lents à reconstruire) sont stockés dans le cache Actions, avec une clé datée et une restauration par préfixe. Le cache est utilisé toutes les 20 min, donc jamais évincé (éviction après 7 jours sans accès).
+Secours : le site en ligne.
+
+## D10 — Planification
+- `update.yml` : cron `7,27,47 * * * *`, sur des minutes décalées pour éviter les pics de début d'heure. Également lancé à chaque push sur `main` et à la demande. `concurrency: pages`, sans annulation en cours.
+- **Pas de workflow « marques » séparé** (changement par rapport au plan initial) : le référentiel, Overpass et l'API Géo sont rafraîchis par le run normal dès que leur copie en cache dépasse 7 ou 30 jours. C'est un workflow de moins à maintenir.
+- `history.yml` (V2, historique) : quotidien vers 03:40 UTC, le flux annuel étant régénéré vers 23:40 UTC. Rattrapage espagnol progressif : 30 jours par nuit.
+
+## D11 — Parade contre la désactivation après 60 jours d'inactivité
+GitHub ne documente pas précisément ce qui compte comme « activité ». D'où une double parade :
+1. Un job hebdomadaire appelle l'API `PUT /repos/{repo}/actions/workflows/{wf}/enable` pour chaque workflow planifié (permission `actions: write`).
+2. Si le dernier commit date de plus de 45 jours, il pousse un commit vide sur une branche orpheline dédiée `keepalive` : `main` ne bouge pas et le dépôt ne grossit pas.
+
+Filet de sécurité côté app : bandeau « données de plus d'1 h ». Le README explique comment réactiver en un clic.
+
+## D12 — Marques : référentiel data.gouv en principal, Overpass en complément non bloquant
+Correspondance : 98,6 % pour le référentiel, 93,7 % avec un tag `brand` OSM. Le référentiel a une URL stable (`/datasets/r/<id>`) et se télécharge en 1 s, contre 84 s pour Overpass, qui échoue parfois.
+Overpass apporte `brand:wikidata`, qui fiabilise les regroupements. Si Overpass échoue, on garde la version précédente.
+
+## D13 — Normalisation des marques par familles avec sous-marques
+Une famille est filtrable en bloc ou par sous-marque. Règles ordonnées appliquées au nom replié (sans accents, majuscules, ponctuation retirée), puis au Q-id wikidata s'il existe.
+
+| Famille | Sous-marques |
+|---|---|
+| TotalEnergies | TotalEnergies (Total, Total Contact, Total Excellium, Elf), TotalEnergies Access (Total Access), Elan, **AS 24 (sous-catégorie, désactivable)** |
+| Intermarché | Intermarché, Intermarché Contact, Netto (même groupement, Les Mousquetaires) |
+| Système U | Super U, Hyper U, U Express, Station U, U |
+| Carrefour | Carrefour, Market, Contact, Express |
+| E.Leclerc | — |
+| Auchan | Auchan, **Alcampo (nom d'Auchan en Espagne)** |
+| Repsol | Repsol, **Campsa, Petronor (filiales Repsol)** |
+| Moeve (ex-Cepsa) | Cepsa, Moeve |
+| Plenoil | Plenoil, **Plenergy (nouveau nom)** |
+| Marques simples | Esso (+ Esso Express), BP, Shell, Avia (+ Avia Xpress), Eni (+ Agip), Galp, Ballenoil, Petroprix, Dyneff, Q8, Bonàrea, Eroski, Casino, Cora… |
+| Autres / Indépendants | tout le reste. Le nom propre de la station reste affiché dans la popup |
+
+## D14 — Carburants espagnols vers les tuiles
+Gasóleo A → Gazole · Gasolina 95 E5 → SP95 · Gasolina 95 E10 → E10 · Gasolina 98 E5 → SP98 · **Bioetanol et Gasolina 95 E85 → E85** · Gases licuados del petróleo → GPLc.
+Visibles seulement dans la popup : Gasóleo Premium, Gasóleo B (mention « usage agricole/professionnel »), Gasolina 95 E5 Premium, 98 E10, Diésel/Gasolina Renovable, Biodiesel, GNC, GNL, Biogás, Hidrógeno, AdBlue.
+
+## D15 — Échelle de couleur des prix
+Relative aux stations visibles et ouvertes au carburant choisi, entre les percentiles 5 et 95 : quelques valeurs aberrantes ne doivent pas écraser l'échelle. Les prix hors de [0,30 ; 4,00] €/L sont ignorés.
+
+## D16 — Communes FR
+Rattachement station → commune INSEE via l'API Géo : CP + nom normalisé, sinon centre de commune le plus proche parmi celles du même CP. Le mode « Ville » utilise le code commune, pas le champ `ville` libre.
+
+## D17 — Espagne : horodatage
+`Fecha` est l'heure d'extraction, pas l'heure des prix. On l'affiche comme « Flux ministère extrait le JJ/MM HH:MM (heure par prix non communiquée) ». Ruptures : « non communiqué ».
+
+## D18 — Fichiers d'exploration
+Les scripts de mesure sont dans `tools/explore/`. Ils ne font pas partie du pipeline : ils servent à re-vérifier les sources.
+
+## D19 — AS 24 inclus par défaut dans le filtre TotalEnergies
+La consigne dit « sous-catégorie désactivable » : AS 24 est donc coché par défaut, et décochable seul dans le panneau. Seulement 5 stations en France ; aucune dans le flux espagnol.
+
+## D20 — Communes : cohérence CP / département / distance
+Le code postal de la source est parfois faux. Exemple réel : la station 45300010 a le CP 45300 (Loiret) mais se trouve à Parthenay (79).
+Un CP est donc ignoré s'il contredit le département de la source, ou si la commune trouvée est à plus de 50 km. On cherche alors par nom dans le département, puis par proximité.
+Résultat mesuré : 100 % des stations rattachées, aucune à plus de 18 km du centre de sa commune (5 cas, tous dans Arles, commune de 759 km²).
+
+## D21 — Premier `npm run dev` en mode rapide
+Si `public/data/` est absent, `predev` génère les données sans Overpass (≈ 30 s au lieu de ≈ 90 s). Couverture marques : 92,4 % au lieu de 93,4 %.
+`npm run data` fait le rafraîchissement complet. Les sources lentes sont mises en cache dans `.cache/` : référentiel et Overpass 7 j, API Géo 30 j.
+
+## D22 — Simulation de pannes
+`CARBU_FORCE_FAIL=ods` ou `CARBU_FORCE_FAIL=ods,xml` simule la panne des sources, pour vérifier les replis en local comme en CI. Vérifié le 03/11 :
+- secours XML → état `fallback` ;
+- panne totale avec publication précédente (locale ou `SITE_URL`) → état `stale`, 96 fichiers republiés ;
+- panne totale sans publication → code de sortie 1, rien d'écrit.
+
+## D24 — Carte : clusters affichant le prix minimum
+Jusqu'au zoom 8, les stations sont regroupées. Chaque cluster affiche et prend la couleur du **prix le plus bas** qu'il contient (`clusterProperties: min`) : à l'échelle du pays, on voit où chercher.
+À partir du zoom 9, chaque station est un point coloré. À partir du zoom 11,5, le prix est écrit sur le marqueur.
+L'échelle de couleur (percentiles 5–95, D15) est recalculée à chaque déplacement sur les stations visibles, sans recharger les données (`setPaintProperty`).
+
+## D25 — Affichage des ruptures et des prix anciens
+- Rupture temporaire du carburant choisi : marqueur gris marqué « rupture ».
+- Rupture définitive : la station ne vend pas ce carburant, elle est masquée.
+- Prix de plus de 48 h : marqueur atténué (opacité 45 %).
+
+La source contient de vieilles ruptures « temporaires » (certaines datent de janvier 2026) : elles restent grises, et la popup de la phase 3 donnera leur date de début.
+
+## D26 — Fonds de carte OpenFreeMap
+`positron` (clair, sobre, ne concurrence pas les couleurs de prix) et `dark`, choisis selon `prefers-color-scheme` et changés à chaud.
+Le worker de MapLibre 6 est un fichier séparé, émis par Vite (`?url` + `setWorkerUrl`). Vérifié en dev et en build de production.
+
+## D27 — Panneau
+- **Ordre des marques** : le groupe TotalEnergies en tête, puis les marques par nombre de stations dans la zone, « Autres / Indépendants » en dernier.
+- **Sous-enseignes** : les familles à plusieurs enseignes se déplient pour cocher chaque enseigne séparément.
+- **Décocher « Toutes les marques »** revient à la sélection par défaut plutôt qu'à une carte vide.
+- **Mobile** : feuille en bas de l'écran, qui montre le résumé et les tuiles carburant fermée, et tout le panneau une fois dépliée.
+
+## D28 — Rafraîchissement en direct (France uniquement)
+Le bouton « Rafraîchir en direct » interroge depuis le navigateur l'export ODS filtré sur l'emprise visible (`in_bbox`), avec seulement les colonnes de prix et de rupture. Le parseur est le même que celui du pipeline (`pipeline/fr/ods-parse.ts`, sans dépendance Node).
+- Plafond de 3 000 stations visibles, sinon il faut zoomer : la requête reste légère et respecte le quota public de 50 000 requêtes/jour/IP.
+- Les stations apparues depuis la dernière génération sont ignorées jusqu'au run suivant.
+- Mesuré le 04/11 : Isère, 736 stations, 273 prix modifiés depuis la veille, environ 8 s de réponse.
+
+L'Espagne n'aura pas ce bouton : son flux n'a pas d'heure par prix, et une province pèse environ 1 Mo non compressé.
+
+## D29 — Sélection dans l'URL et le localStorage
+URL lisible et partageable, par exemple `?zone=dep:38&carburant=e10&marques=toutes`. Les valeurs par défaut sont omises. Au chargement, l'URL prime, sinon on reprend la dernière sélection mémorisée.
+**La position « Autour de moi » n'est jamais écrite**, ni dans l'URL ni dans le stockage : c'est une donnée personnelle. Seul le rayon est conservé ; au rechargement, on revient au mode Pays.
+
+## D30 — Popup et liste
+- **Popup** : composant Preact rendu dans la popup MapLibre. Le détail du département est chargé à la première ouverture puis gardé en mémoire.
+- **« Ouvert / Fermé / Horaires non communiqués »** : calculé à l'heure de Paris, plages après minuit comprises. Indicatif, vu la qualité des horaires (SOURCES §1.1).
+- **Itinéraires** : simples liens vers Google Maps, Waze et Apple Plans, avec les coordonnées de la station uniquement.
+- **Liste** : tri par prix, ruptures en fin de liste, ou par distance en mode « Autour de moi ». Affichage par pages de 100. Un clic recentre la carte et ouvre la popup.
+- **Avertissement « données de plus d'1 h »** : basé sur l'heure du flux source (à défaut, l'heure de récupération).
+
+## D31 — PWA : service worker écrit à la main, généré au build
+Pas de dépendance Workbox ni vite-plugin-pwa. Le gabarit est `src/sw.template.js`. Un plugin Vite (`vite.config.ts`) y injecte la liste des fichiers à précharger et une version (empreinte du gabarit et des noms de fichiers hachés). Une nouvelle version vide les anciens caches de l'application.
+
+| Ressource | Stratégie | Cache |
+|---|---|---|
+| Page HTML | network-first, repli sur la copie en cache | `app-<version>` |
+| JS / CSS / worker / icônes | préchargés, cache-first (noms hachés) | `app-<version>` |
+| `data/*.json` | network-first avec délai de 6 s, repli sur la dernière copie ; `meta`, `stations` et `zones` FR préchargés à l'installation | `data-v1` |
+| Tuiles, style et polices OpenFreeMap | stale-while-revalidate, plafonné à 800 entrées | `tiles-v1` |
+| API officielle (rafraîchissement direct) | jamais en cache | — |
+
+Hors ligne, on consulte les dernières données téléchargées, plus le détail des départements déjà ouverts. Le fond de carte n'est disponible que pour les zones déjà affichées.
+Vérifié le 04/11 avec le serveur arrêté : l'application et les données de l'Isère s'affichent, popup comprise.
+
+Piège rencontré : les scripts modules sont demandés avec un en-tête `Origin` et le serveur répond `Vary: Origin`. Sans `ignoreVary`, la copie préchargée ne correspond jamais hors ligne.
+
+Pas de service worker en développement (`import.meta.env.PROD`), sinon les modifications seraient masquées par le cache.
+
+## D32 — Icônes et manifeste
+Icône dessinée en SVG (`public/icons/icon.svg`), PNG générés une fois par `node tools/icons.mjs` (sharp, dépendance de dev) puis versionnés : 192, 512, maskable 512 et apple-touch 180.
+Manifeste en `display: standalone`, `start_url` et `scope` relatifs (`./`), pour fonctionner sous `/<dépôt>/` sur GitHub Pages.
+
+## D33 — MapLibre dans un fichier séparé
+`manualChunks` : MapLibre (≈ 290 Ko gzip) ne change qu'à une montée de version, l'application seule pèse 20 Ko gzip. Une mise à jour de l'application ne retélécharge donc pas la carte.
+
+## D34 — Hors ligne et mentions
+- Indicateur « Hors ligne » basé sur `navigator.onLine`. Le bouton de rafraîchissement direct est alors masqué.
+- La fenêtre « Sources, licences et confidentialité » regroupe :
+  - les attributions obligatoires (Licence Ouverte, ODbL, OpenFreeMap) ;
+  - la fraîcheur par pays ;
+  - l'avertissement « le prix à la pompe fait foi » ;
+  - les engagements : pas de cookie, pas de mesure d'audience, position jamais transmise.
+
+## D35 — Déploiement seulement si nécessaire
+Après le pipeline, `pipeline/ci/should-deploy.ts` compare `meta.json` à celui du site en ligne : état, heure du flux, nombre de stations, par pays.
+- Run planifié sans changement : ni build, ni déploiement.
+- Redéploiement forcé au-delà de 3 h, sur un push, un lancement manuel, ou si le site est injoignable.
+
+Cela évite des dizaines de déploiements identiques par jour quand le flux officiel ne bouge pas (la nuit).
+
+## D36 — Cache des sources lentes en CI
+`.cache/` est restauré par `actions/cache/restore` (préfixe), et ré-enregistré **seulement si son contenu a changé** (clé = empreinte des fichiers), sans créer une entrée de cache par run.
+L'âge d'une copie est lu dans `<fichier>.fetched-at`, et non sur la date du fichier, qu'une restauration peut remettre à l'heure du run (la copie ne serait alors jamais rafraîchie).
+
+## D37 — Actions GitHub
+Versions majeures vérifiées le 04/11/2026 : `checkout@v7`, `setup-node@v7`, `cache/restore@v6` et `cache/save@v6`, `configure-pages@v6`, `upload-pages-artifact@v5`, `deploy-pages@v5`.
+L'URL du site (`configure-pages` → `base_url`) est passée au pipeline en `SITE_URL` pour la reprise de la dernière version valide.
+La syntaxe YAML a été vérifiée localement. Le premier vrai run sur GitHub reste à observer : je n'ai pas pu lancer `actionlint`, refusé car il aurait fallu télécharger un outil externe.
+
+## D23 — Versions
+Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

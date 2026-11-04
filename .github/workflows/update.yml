@@ -1,0 +1,101 @@
+# Récupère les prix, régénère les données et publie le site sur GitHub Pages.
+# Aucune donnée n'est commitée : tout part dans l'artefact Pages (DECISIONS.md D1, D8, D9, D35).
+name: Mise à jour des prix
+
+on:
+  schedule:
+    # Toutes les 20 min, sur des minutes décalées : GitHub retarde ou saute souvent les crons
+    # lancés pile à l'heure, quand la charge est maximale.
+    - cron: '7,27,47 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**', 'tools/explore/**', '.github/workflows/keepalive.yml']
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Un seul déploiement à la fois ; un run en attente n'annule pas celui en cours.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    outputs:
+      deploy: ${{ steps.decide.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Tests
+        # Inutile toutes les 20 min : le code ne change qu'avec un push.
+        if: github.event_name != 'schedule'
+        run: npm test
+
+      - name: Adresse du site
+        id: pages
+        uses: actions/configure-pages@v6
+
+      # Référentiel des marques, OSM et API Géo : longs à télécharger, rafraîchis tous les 7 à 30 jours.
+      - name: Restaurer le cache des sources lentes
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: .cache
+          key: carbu-sources-${{ github.run_id }}
+          restore-keys: carbu-sources-
+
+      - name: Générer les données
+        # En cas de panne de toutes les sources, le pipeline republie la version en ligne (SITE_URL) ;
+        # s'il n'y a rien à publier, il échoue et le site garde son dernier déploiement.
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: npm run data
+
+      - name: Faut-il redéployer ?
+        id: decide
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: npx tsx pipeline/ci/should-deploy.ts public/data/meta.json "$SITE_URL"
+
+      - name: Enregistrer le cache des sources lentes (s'il a changé)
+        if: steps.cache.outputs.cache-matched-key != format('carbu-sources-{0}', hashFiles('.cache/**'))
+        uses: actions/cache/save@v6
+        with:
+          path: .cache
+          key: carbu-sources-${{ hashFiles('.cache/**') }}
+
+      - name: Construire le site
+        if: steps.decide.outputs.deploy == 'true'
+        run: npm run build
+
+      - name: Envoyer l'artefact Pages
+        if: steps.decide.outputs.deploy == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+          retention-days: 1
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.deploy == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Déployer sur GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

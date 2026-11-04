@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# Données générées par le pipeline (jamais commitées, publiées via l'artefact Pages)
+public/data/
+# Cache local des sources lentes (référentiel marques, Overpass, API Géo)
+.cache/
+*.log

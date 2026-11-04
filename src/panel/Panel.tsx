@@ -1,0 +1,187 @@
+import type { ComponentChildren } from 'preact';
+import { useMemo } from 'preact/hooks';
+import { FUELS } from '../../shared/fuels';
+import type { CountryCode, Meta, ZonesFile } from '../../shared/schema';
+import type { StationTable } from '../data';
+import { zoneCandidates, type PriceStats } from '../filter';
+import { euro, int } from '../format';
+import { MODE_LABELS, type Selection, type ZoneMode } from '../state';
+import { BrandFilter } from './BrandFilter';
+import { ZoneSearch } from './ZoneSearch';
+
+interface Props {
+  sel: Selection;
+  update: (patch: Partial<Selection>) => void;
+  meta: Meta;
+  table: StationTable;
+  zones: ZonesFile;
+  brandCounts: Map<string, number>;
+  /** Statistiques de toute la sélection (pas seulement la partie visible). */
+  stats: PriceStats | null;
+  shown: number;
+  locate: { busy: boolean; error: string | null; run: () => void };
+  expanded: boolean;
+  onToggleExpanded: () => void;
+  view: 'map' | 'list';
+  onView: (v: 'map' | 'list') => void;
+  /** Bandeau de fraîcheur des données. */
+  freshness: ComponentChildren;
+  onAbout: () => void;
+}
+
+const COUNTRIES: [CountryCode, string][] = [
+  ['FR', 'France'],
+  ['ES', 'Espagne'],
+];
+
+const PLACEHOLDERS: Record<'region' | 'dep' | 'city', string> = {
+  region: 'Rechercher une région…',
+  dep: 'Département (nom ou numéro)…',
+  city: 'Rechercher une ville…',
+};
+
+export function Panel({ sel, update, meta, table, zones, brandCounts, stats, shown, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
+  const searchMode = sel.mode === 'region' || sel.mode === 'dep' || sel.mode === 'city' ? sel.mode : null;
+  const candidates = useMemo(() => (searchMode ? zoneCandidates(table, zones, searchMode) : []), [table, zones, searchMode]);
+  const selectedZone = candidates.find((c) => c.code === sel.zone) ?? null;
+
+  return (
+    <aside class={`panel ${expanded ? 'expanded' : ''}`} aria-label="Sélection">
+      <button type="button" class="sheet-handle" onClick={onToggleExpanded} aria-expanded={expanded}>
+        <span class="grip" />
+        <span class="sr-only">{expanded ? 'Réduire les filtres' : 'Afficher les filtres'}</span>
+      </button>
+
+      <header class="panel-head">
+        <div class="head-row">
+          <h1>Carburants</h1>
+          <div class="view-toggle" role="group" aria-label="Affichage">
+            <button type="button" class={view === 'map' ? 'active' : ''} aria-pressed={view === 'map'} onClick={() => onView('map')}>
+              Carte
+            </button>
+            <button type="button" class={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} onClick={() => onView('list')}>
+              Liste
+            </button>
+          </div>
+        </div>
+        <p class="summary" aria-live="polite">
+          {stats ? (
+            <>
+              <b>{int(shown)}</b> stations · min <b>{euro(stats.min)}</b> · moy {euro(stats.avg)} · max {euro(stats.max)}
+            </>
+          ) : sel.mode === 'near' && !sel.near ? (
+            'Autorisez la géolocalisation pour voir les stations autour de vous.'
+          ) : (
+            'Aucune station pour cette sélection.'
+          )}
+        </p>
+        {freshness}
+      </header>
+
+      <section class="fuels" aria-label="Carburant">
+        {table.fuels.map((f) => (
+          <button
+            type="button"
+            key={f}
+            class={`fuel-tile ${sel.fuel === f ? 'active' : ''}`}
+            style={{ '--fuel': FUELS[f].color }}
+            aria-pressed={sel.fuel === f}
+            onClick={() => update({ fuel: f })}
+          >
+            {FUELS[f].label}
+          </button>
+        ))}
+      </section>
+
+      <div class="panel-body">
+        <section class="countries" aria-label="Pays">
+          {COUNTRIES.map(([c, label]) => {
+            const available = !!meta.countries[c];
+            return (
+              <button
+                type="button"
+                key={c}
+                class={`country-tile ${sel.country === c && sel.mode !== 'near' ? 'active' : ''}`}
+                disabled={!available}
+                title={available ? label : `${label} : bientôt disponible`}
+                onClick={() => update({ country: c, mode: 'country', zone: null })}
+              >
+                <b>{c}</b>
+                <span>{label}</span>
+              </button>
+            );
+          })}
+          <button type="button" class={`country-tile near ${sel.mode === 'near' ? 'active' : ''}`} onClick={locate.run} disabled={locate.busy}>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+              <circle cx="12" cy="12" r="3.2" fill="currentColor" />
+              <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+              <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2" />
+            </svg>
+            <span>{locate.busy ? 'Localisation…' : 'Autour de moi'}</span>
+          </button>
+        </section>
+        {locate.error && <p class="error small">{locate.error}</p>}
+
+        {sel.mode === 'near' ? (
+          <section class="radius">
+            <label for="radius">
+              Rayon : <b>{sel.radiusKm} km</b>
+            </label>
+            <input
+              id="radius"
+              type="range"
+              min={1}
+              max={50}
+              step={1}
+              value={sel.radiusKm}
+              onInput={(e) => update({ radiusKm: Number((e.target as HTMLInputElement).value) })}
+            />
+          </section>
+        ) : (
+          <section class="zone">
+            <div class="modes" role="tablist" aria-label="Mode de zone">
+              {(Object.entries(MODE_LABELS[sel.country]) as [Exclude<ZoneMode, 'near'>, string][]).map(([m, label]) => (
+                <button
+                  type="button"
+                  role="tab"
+                  key={m}
+                  aria-selected={sel.mode === m}
+                  class={sel.mode === m ? 'active' : ''}
+                  onClick={() => update({ mode: m, zone: null })}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {searchMode && (
+              <ZoneSearch
+                key={searchMode}
+                candidates={candidates}
+                selected={selectedZone}
+                placeholder={PLACEHOLDERS[searchMode]}
+                onSelect={(code) => update({ zone: code })}
+              />
+            )}
+          </section>
+        )}
+
+        <section aria-label="Marques">
+          <h2>Marques</h2>
+          <BrandFilter available={table.brands} counts={brandCounts} value={sel.brands} onChange={(brands) => update({ brands })} />
+        </section>
+
+        <footer class="panel-foot small muted">
+          <p>
+            Prix : Ministère de l'Économie (Licence Ouverte) · enseignes et fond de carte : © contributeurs OpenStreetMap (ODbL),
+            OpenFreeMap.
+          </p>
+          <p>
+            <button type="button" class="link" onClick={onAbout}>
+              Sources, licences et confidentialité
+            </button>
+          </p>
+        </footer>
+      </div>
+    </aside>
+  );
+}

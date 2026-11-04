@@ -2,7 +2,7 @@
 
 PWA statique qui affiche les prix des carburants station par station. Les données sont générées par un pipeline Node à partir des flux open data officiels, puis publiées sur GitHub Pages.
 
-> État : phases 0–5 terminées (pipeline France, carte, popups, liste, PWA, mise à jour automatique sur GitHub Pages). Voir [docs/PLAN.md](docs/PLAN.md).
+> État : phases 0–6 terminées (France + Espagne, carte, popups, liste, PWA, mise à jour automatique sur GitHub Pages). Voir [docs/PLAN.md](docs/PLAN.md).
 
 ## Lancer en local
 
@@ -117,4 +117,5 @@ simule la panne du flux principal (`ods,xml` : panne totale, republication de la
 - Prix des carburants en France : Ministère de l'Économie (DGCCRF), Licence Ouverte Etalab 2.0.
 - Enseignes : référentiel data.gouv « enrichi par OpenStreetMap » et OpenStreetMap, © contributeurs OpenStreetMap, ODbL.
 - Découpage administratif : API Géo (geo.api.gouv.fr), Licence Ouverte.
+- Prix des carburants en Espagne : Ministerio para la Transición Ecológica / Ministerio de Industria (API REST « Precios Carburantes », sedeaplicaciones.minetur.gob.es), données publiques réutilisables avec mention de la source.
 - Fond de carte : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap.

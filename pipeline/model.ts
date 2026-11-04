@@ -32,6 +32,10 @@ export interface RawStation {
   services: string[];
   /** Nom/enseigne fourni par la source elle-même (ES : Rótulo). */
   sourceName?: string;
+  /** Carburants hors tuiles : [libellé, prix €/L ou €/kg] (ES). */
+  other?: [string, number][];
+  /** Commune fournie par la source (ES : IDMunicipio / Municipio). */
+  sourceCommune?: { code: string; name: string };
 }
 
 /** Station prête à être publiée. */

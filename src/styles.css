@@ -946,3 +946,8 @@ input {
   padding: 6px;
   display: flex;
 }
+
+.es-note {
+  margin: 6px 0 0;
+  font-size: 0.72rem;
+}

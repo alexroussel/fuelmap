@@ -11,7 +11,7 @@ import { RAMP_CSS } from './map/layers';
 import { Freshness, type LiveState } from './panel/Freshness';
 import { Panel } from './panel/Panel';
 import { StationPopup } from './popup/StationPopup';
-import type { Selection } from './state';
+import { COUNTRY_BOUNDS, type Selection } from './state';
 import { initialSelection, persistSelection } from './urlstate';
 
 function useMedia(query: string): boolean {
@@ -103,6 +103,7 @@ export function App() {
       const dl = d / Math.cos((sel.near.lat * Math.PI) / 180);
       return { bounds: [sel.near.lon - dl, sel.near.lat - d, sel.near.lon + dl, sel.near.lat + d] as [number, number, number, number] };
     }
+    if (sel.mode === 'country') return { bounds: COUNTRY_BOUNDS[sel.country] };
     const inZone = zonePredicate(t, z, sel);
     const idx: number[] = [];
     for (let i = 0; i < t.n; i++) if (inZone(i)) idx.push(i);

@@ -78,7 +78,7 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
           <>
             <td class="price">{euro(price)}</td>
             <td class={`when ${time && now - time > STALE_MS ? 'stale' : ''}`} title={time ? new Date(time).toLocaleString('fr-FR') : ''}>
-              {ago(time, now)}
+              {time ? ago(time, now) : ''}
               {time > 0 && now - time > STALE_MS && <span class="badge-stale">ancien</span>}
             </td>
           </>
@@ -106,6 +106,12 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
       <table class="prices">
         <tbody>{rows}</tbody>
       </table>
+      {t.country === 'ES' && (
+        <p class="muted small es-note">
+          Espagne : le ministère publie une seule heure pour tout le flux (voir le bandeau), ni l'heure de chaque prix ni les
+          ruptures — non communiquées.
+        </p>
+      )}
       {detail?.other?.length ? (
         <table class="prices other">
           <tbody>

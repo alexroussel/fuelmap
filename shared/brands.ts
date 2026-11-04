@@ -53,6 +53,17 @@ export const BRANDS: BrandDef[] = [
   B('bonarea', 'bonÀrea'),
   B('eroski', 'Eroski'),
   B('disa', 'DISA'),
+  B('esclatoil', 'Esclatoil'),
+  B('an-energeticos', 'AN Energéticos'),
+  B('valcarce', 'Valcarce'),
+  B('agla', 'Agla'),
+  B('ham', 'HAM'),
+  B('gasexpress', 'GasExpress'),
+  B('beroil', 'Beroil'),
+  B('meroil', 'Meroil'),
+  B('tamoil', 'Tamoil'),
+  B('petrocat', 'Petrocat'),
+  B('gmoil', 'GM Oil'),
   B(OTHER_BRAND, 'Autres / Indépendants'),
 ];
 
@@ -92,7 +103,8 @@ const RULES: [string, RegExp][] = [
   ['total', /^(TOTAL|ELF)\b|\bTOTAL ?ENERGIES?\b/],
   ['netto', /^NETTO\b/],
   ['intermarche', /\bINTERMARCHE\b|^(LES )?MOUSQUETAIRES?\b/],
-  ['carrefour', /\bCARREFOUR\b/],
+  // Supeco : enseigne discount de Carrefour en Espagne.
+  ['carrefour', /\bCARREFOUR\b|^SUPECO\b/],
   ['leclerc', /\bLECLERC\b/],
   ['systeme-u', /^(SYSTEME|SUPER|HYPER) ?U\b|^U (EXPRESS|CARBURANTS?)\b|^(LA )?STATION U\b|^MAGASINS? U\b|^U$/],
   ['alcampo', /\bALCAMPO\b/],
@@ -118,6 +130,17 @@ const RULES: [string, RegExp][] = [
   ['bonarea', /^BON ?AREA\b/],
   ['eroski', /\bEROSKI\b/],
   ['disa', /^DISA\b/],
+  ['esclatoil', /^ESCLATOIL\b/],
+  ['an-energeticos', /^AN ENERGETICOS\b/],
+  ['valcarce', /\bVALCARCE\b/],
+  ['agla', /^AGLA\b/],
+  ['ham', /^HAM\b/],
+  ['gasexpress', /^GAS ?EXPRESS\b/],
+  ['beroil', /^BEROIL\b/],
+  ['meroil', /^MEROIL\b/],
+  ['tamoil', /\bTAMOIL\b/],
+  ['petrocat', /^PETROCAT\b/],
+  ['gmoil', /^GM ?OIL\b/],
 ];
 
 /** Identifiants Wikidata (tag OSM `brand:wikidata`), utilisés quand aucun nom ne correspond. */

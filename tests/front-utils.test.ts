@@ -68,6 +68,13 @@ describe('état dans l’URL', () => {
     const s = fromQuery('?pays=XX&carburant=kerosene&rayon=500&zone=lune:1');
     expect(s).toEqual({ ...DEFAULT_SELECTION, near: null });
   });
+  it('Espagne : toutes les marques par défaut, omis de l’URL', () => {
+    expect(fromQuery('?pays=ES').brands).toBe('all');
+    expect(toQuery({ ...DEFAULT_SELECTION, country: 'ES', brands: 'all' })).toBe('?pays=ES');
+    expect(toQuery({ ...DEFAULT_SELECTION, country: 'ES', brands: ['repsol'] })).toBe('?pays=ES&marques=repsol');
+    // Retour en France depuis une sélection espagnole mémorisée : défaut France (TotalEnergies).
+    expect(fromQuery('?pays=FR', { ...DEFAULT_SELECTION, country: 'ES', brands: 'all' }).brands).toEqual(DEFAULT_SELECTION.brands);
+  });
   it('liste de marques', () => {
     expect(fromQuery('?marques=esso,bp').brands).toEqual(['esso', 'bp']);
   });

@@ -2,7 +2,7 @@
 
 Chaque phase se termine par quelque chose qui tourne (`npm run dev` / `npm test`) et un point d'étape avec toi.
 
-État au 04/11/2026 : phases 0 à 5 terminées (le premier run sur GitHub reste à faire, voir le README).
+État au 04/11/2026 : phases 0 à 6 terminées ; site en ligne sur https://alexroussel.github.io/fuelmap/.
 
 | # | Phase | Livrable vérifiable |
 |---|---|---|

@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { BRAND_BY_ID, DEFAULT_BRANDS, FAMILIES, OTHER_BRAND } from '../../shared/brands';
+import { BRAND_BY_ID, FAMILIES, OTHER_BRAND } from '../../shared/brands';
 import { int } from '../format';
 
 interface Props {
@@ -8,6 +8,8 @@ interface Props {
   /** Nombre de stations par marque dans la zone choisie. */
   counts: Map<string, number>;
   value: string[] | 'all';
+  /** Sélection par défaut du pays (retour quand on décoche « Toutes les marques »). */
+  defaults: string[] | 'all';
   onChange: (v: string[] | 'all') => void;
 }
 
@@ -15,7 +17,7 @@ interface Props {
  * Filtre marques par familles. Une famille à plusieurs enseignes (TotalEnergies, Intermarché…)
  * se coche en bloc ou se déplie pour choisir ses sous-marques (AS 24 désactivable seul, D19).
  */
-export function BrandFilter({ available, counts, value, onChange }: Props) {
+export function BrandFilter({ available, counts, value, defaults, onChange }: Props) {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const all = value === 'all';
   const selected = new Set(all ? available : value);
@@ -40,8 +42,9 @@ export function BrandFilter({ available, counts, value, onChange }: Props) {
   return (
     <div class="brands">
       <label class="brand-row all">
-        {/* Décocher « Toutes » revient à la sélection par défaut plutôt qu'à une carte vide. */}
-        <input type="checkbox" checked={all} onChange={() => onChange(all ? DEFAULT_BRANDS.filter((b) => avail.has(b)) : 'all')} />
+        {/* Décocher « Toutes » revient à la sélection par défaut du pays (France : TotalEnergies) ;
+            si ce défaut est « toutes » (Espagne), on part d'une sélection vide à cocher. */}
+        <input type="checkbox" checked={all} onChange={() => onChange(all ? (defaults === 'all' ? [] : defaults.filter((b) => avail.has(b))) : 'all')} />
         <span>Toutes les marques</span>
       </label>
       <ul>

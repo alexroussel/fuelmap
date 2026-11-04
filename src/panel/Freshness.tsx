@@ -32,7 +32,7 @@ export function Freshness({ country, meta, live, onLive, liveBlocked, offline }:
   return (
     <div class={`freshness ${warn ? 'warn-box' : ''}`} role={warn ? 'alert' : undefined}>
       <p>
-        {country} · flux officiel : {ago(ref)}
+        {country} · {country === 'ES' ? 'flux du ministère, extrait' : 'flux officiel :'} {ago(ref)}
         {meta.status === 'fallback' && <> · source de secours</>}
         {meta.status === 'stale' && <> · sources indisponibles, dernières données valides</>}
       </p>

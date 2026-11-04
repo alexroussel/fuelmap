@@ -5,3 +5,5 @@ public/data/
 # Cache local des sources lentes (référentiel marques, Overpass, API Géo)
 .cache/
 *.log
+# Configuration locale de l'éditeur / des outils
+.claude/

@@ -5,7 +5,7 @@ import type { CountryCode, Meta, ZonesFile } from '../../shared/schema';
 import type { StationTable } from '../data';
 import { zoneCandidates, type PriceStats } from '../filter';
 import { euro, int } from '../format';
-import { MODE_LABELS, type Selection, type ZoneMode } from '../state';
+import { MODE_LABELS, SEARCH_PLACEHOLDERS, defaultBrands, type Selection, type ZoneMode } from '../state';
 import { BrandFilter } from './BrandFilter';
 import { ZoneSearch } from './ZoneSearch';
 
@@ -34,11 +34,6 @@ const COUNTRIES: [CountryCode, string][] = [
   ['ES', 'Espagne'],
 ];
 
-const PLACEHOLDERS: Record<'region' | 'dep' | 'city', string> = {
-  region: 'Rechercher une région…',
-  dep: 'Département (nom ou numéro)…',
-  city: 'Rechercher une ville…',
-};
 
 export function Panel({ sel, update, meta, table, zones, brandCounts, stats, shown, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
   const searchMode = sel.mode === 'region' || sel.mode === 'dep' || sel.mode === 'city' ? sel.mode : null;
@@ -104,7 +99,7 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
                 class={`country-tile ${sel.country === c && sel.mode !== 'near' ? 'active' : ''}`}
                 disabled={!available}
                 title={available ? label : `${label} : bientôt disponible`}
-                onClick={() => update({ country: c, mode: 'country', zone: null })}
+                onClick={() => update({ country: c, mode: 'country', zone: null, brands: defaultBrands(c) })}
               >
                 <b>{c}</b>
                 <span>{label}</span>
@@ -158,7 +153,7 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
                 key={searchMode}
                 candidates={candidates}
                 selected={selectedZone}
-                placeholder={PLACEHOLDERS[searchMode]}
+                placeholder={SEARCH_PLACEHOLDERS[sel.country][searchMode]}
                 onSelect={(code) => update({ zone: code })}
               />
             )}
@@ -167,7 +162,7 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
 
         <section aria-label="Marques">
           <h2>Marques</h2>
-          <BrandFilter available={table.brands} counts={brandCounts} value={sel.brands} onChange={(brands) => update({ brands })} />
+          <BrandFilter defaults={defaultBrands(sel.country)} available={table.brands} counts={brandCounts} value={sel.brands} onChange={(brands) => update({ brands })} />
         </section>
 
         <footer class="panel-foot small muted">

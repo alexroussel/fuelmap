@@ -47,6 +47,15 @@ export function About({ open, onClose, meta }: Props) {
           .
         </li>
         <li>
+          <b>Prix des carburants en Espagne</b> : Gouvernement d'Espagne (Ministerio para la Transición Ecológica y el Reto
+          Demográfico / Ministerio de Industria), service{' '}
+          <a href="https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help" target="_blank" rel="noopener noreferrer">
+            Precios Carburantes
+          </a>
+          , données publiques réutilisables avec mention de la source. Enseigne : champ « Rótulo » du flux. L'heure de chaque prix
+          et les ruptures ne sont pas publiées.
+        </li>
+        <li>
           <b>Enseignes des stations</b> : référentiel «&nbsp;noms et enseignes de stations-service&nbsp;» publié sur data.gouv.fr et
           données OpenStreetMap, © les contributeurs d'OpenStreetMap, sous licence{' '}
           <a href="https://opendatacommons.org/licenses/odbl/" target="_blank" rel="noopener noreferrer">

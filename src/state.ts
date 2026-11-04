@@ -17,18 +17,38 @@ export interface Selection {
   radiusKm: number;
 }
 
+/**
+ * Marques cochées par défaut : le groupe TotalEnergies en France, toutes les marques en Espagne
+ * où le groupe n'a que 2 stations (choix utilisateur, DECISIONS.md D38).
+ */
+export function defaultBrands(country: CountryCode): string[] | 'all' {
+  return country === 'ES' ? 'all' : [...DEFAULT_BRANDS];
+}
+
 export const DEFAULT_SELECTION: Selection = {
   country: 'FR',
   mode: 'country',
   zone: null,
   fuel: 'gazole',
-  brands: [...DEFAULT_BRANDS],
+  brands: defaultBrands('FR'),
   near: null,
   radiusKm: 10,
 };
 
-/** Libellés des modes de zone, adaptés au pays (équivalents espagnols). */
+/** Libellés des modes de zone, adaptés au pays (équivalents espagnols des régions / départements / villes). */
 export const MODE_LABELS: Record<CountryCode, Record<Exclude<ZoneMode, 'near'>, string>> = {
   FR: { country: 'Pays', region: 'Région', dep: 'Département', city: 'Ville' },
-  ES: { country: 'País', region: 'Comunidad', dep: 'Provincia', city: 'Municipio' },
+  ES: { country: 'Pays', region: 'Comunidad', dep: 'Provincia', city: 'Municipio' },
+};
+
+/** Textes d'aide du champ de recherche, par pays et par mode. */
+export const SEARCH_PLACEHOLDERS: Record<CountryCode, Record<'region' | 'dep' | 'city', string>> = {
+  FR: { region: 'Rechercher une région…', dep: 'Département (nom ou numéro)…', city: 'Rechercher une ville…' },
+  ES: { region: 'Communauté autonome…', dep: 'Province (nom ou numéro)…', city: 'Rechercher un municipio…' },
+};
+
+/** Cadrage du mode Pays (l'Espagne sans les Canaries, sinon la péninsule paraît minuscule). */
+export const COUNTRY_BOUNDS: Record<CountryCode, [number, number, number, number]> = {
+  FR: [-5.2, 41.3, 9.6, 51.2],
+  ES: [-9.6, 35.9, 4.4, 43.9],
 };

@@ -99,6 +99,7 @@ export function buildCountryOutput(country: CountryCode, list: Station[], refs: 
     const d: StationDetail = { addr: s.addr, cp: s.cp, city: s.city };
     if (s.name) d.name = s.name;
     if (s.hours) d.hours = s.hours;
+    if (s.other?.length) d.other = s.other.map(([label, price]) => [label, Math.round(price * 1000), 0]);
     if (rt || rd) d.rupt = rupt;
     let bucket = details.get(s.zone);
     if (!bucket) details.set(s.zone, (bucket = {}));

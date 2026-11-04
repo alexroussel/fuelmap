@@ -90,7 +90,7 @@ export function ListView({ table: t, zones, indices, fuelIndex, stats, near, onP
                 </span>
                 <span class="what">
                   {r.rupture ? <span class="rupture">Rupture</span> : <b>{euro(r.price)}</b>}
-                  {!r.rupture && <span class={`muted small ${stale ? 'stale' : ''}`}>{ago(time, now).split(' — ')[0]}</span>}
+                  {!r.rupture && time > 0 && <span class={`muted small ${stale ? 'stale' : ''}`}>{ago(time, now).split(' — ')[0]}</span>}
                 </span>
               </button>
             </li>

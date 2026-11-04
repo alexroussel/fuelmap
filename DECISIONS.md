@@ -198,5 +198,29 @@ Versions majeures vérifiées le 04/11/2026 : `checkout@v7`, `setup-node@v7`, `c
 L'URL du site (`configure-pages` → `base_url`) est passée au pipeline en `SITE_URL` pour la reprise de la dernière version valide.
 La syntaxe YAML a été vérifiée localement. Le premier vrai run sur GitHub reste à observer : je n'ai pas pu lancer `actionlint`, refusé car il aurait fallu télécharger un outil externe.
 
+## D38 — Espagne : toutes les marques par défaut (choix utilisateur, 04/11)
+Le groupe TotalEnergies n'a que 2 stations dans le flux espagnol. Le filtre par défaut dépend donc du pays : TotalEnergies en France, toutes les marques en Espagne.
+- Changer de pays remet le défaut de ce pays.
+- Le défaut est omis de l'URL (`?pays=ES` suffit).
+- En Espagne, décocher « Toutes les marques » part d'une sélection vide à compléter.
+
+## D39 — Pipeline Espagne
+- **Requête** : `EstacionesTerrestres/` avec `Accept: application/json`, 3 essais espacés de 10 s puis 30 s, délai max 120 s. En cas d'échec ou de validation ratée (moins de 9 000 stations, ou moins de 80 % du nombre précédent), republication de la dernière version (état `stale`).
+- **Stations ignorées** : celles à vente réservée (`Tipo Venta = R`, aucune le 04/11) et celles sans coordonnées (4).
+- **Heures** : pas d'heure par prix. La colonne `time` vaut 0, et le flux n'a qu'une heure d'extraction (`Fecha`, heure de Madrid), affichée dans le bandeau. Aucun « prix ancien » n'est signalé, faute d'information.
+- **Ruptures** : non communiquées. La popup l'indique.
+- **Horaires** : le champ `Horario` est parsé (`L-V: 06:00-22:00; S-D: …`, plages avec « y », `24H`, heures sur 1 chiffre). Les jours non cités restent inconnus, par exemple `L: 24H`, présent dans 119 stations.
+- **Zones** : `IDCCAA` → Comunidad, `IDProvincia` → Provincia (zone des fichiers de détail), `IDMunicipio` → Municipio. Le centre d'un municipio est la moyenne de ses stations. Les noms de communautés et de provinces sont fixés dans `pipeline/es/zones.ts`, les listes officielles étant en majuscules ou sans accents.
+- **Carburants sans tuile** : affichés dans la popup (Gasóleo B marqué « usage agricole / professionnel », GNC/GNL/hydrogène en €/kg).
+- **Mesuré le 04/11** : 11 467 stations, 11 294 avec prix, 54 fichiers, 3,9 Mo bruts.
+
+## D40 — Marques espagnoles complémentaires
+Ajouts : Esclatoil, AN Energéticos, Valcarce, Agla, HAM, GasExpress, Beroil, Meroil, Tamoil, Petrocat et GM Oil, ainsi que Supeco (enseigne discount de Carrefour en Espagne), rattaché à Carrefour.
+Couverture : de 65,8 % à 70,5 %. Le reste est surtout composé de vrais indépendants ou de noms génériques (« E.S. … », « Estación de … »), qui restent dans « Autres ».
+
+## D41 — Limites connues de la phase 6
+- **« Autour de moi »** ne cherche que dans le pays sélectionné : près de la frontière, il faut changer de pays pour voir l'autre côté. La comparaison frontalière est prévue en V2 (statistiques).
+- **Cadrage du mode Pays** : en Espagne, il montre la péninsule et les Baléares, sans les Canaries, accessibles par la recherche (Canarias / Las Palmas / Santa Cruz de Tenerife).
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

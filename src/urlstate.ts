@@ -1,7 +1,6 @@
-import { DEFAULT_BRANDS } from '../shared/brands';
 import { TILE_FUELS, type FuelCode } from '../shared/fuels';
 import type { CountryCode } from '../shared/schema';
-import { DEFAULT_SELECTION, type Selection, type ZoneMode } from './state';
+import { DEFAULT_SELECTION, defaultBrands, type Selection, type ZoneMode } from './state';
 
 /**
  * Sélection <-> paramètres d'URL (partage, favoris) :
@@ -17,8 +16,8 @@ export function toQuery(sel: Selection): string {
   if (sel.country !== DEFAULT_SELECTION.country) q.set('pays', sel.country);
   if (sel.mode !== 'country' && sel.mode !== 'near') q.set('zone', sel.zone ? `${sel.mode}:${sel.zone}` : sel.mode);
   if (sel.fuel !== DEFAULT_SELECTION.fuel) q.set('carburant', sel.fuel);
-  const brands = sel.brands === 'all' ? 'toutes' : sel.brands.join(',');
-  if (brands !== DEFAULT_BRANDS.join(',')) q.set('marques', brands);
+  const enc = (b: string[] | 'all') => (b === 'all' ? 'toutes' : b.join(','));
+  if (enc(sel.brands) !== enc(defaultBrands(sel.country))) q.set('marques', enc(sel.brands));
   if (sel.radiusKm !== DEFAULT_SELECTION.radiusKm) q.set('rayon', String(sel.radiusKm));
   const s = q.toString();
   return s ? `?${s}` : '';
@@ -44,6 +43,8 @@ export function fromQuery(search: string, base: Selection = DEFAULT_SELECTION): 
   const marques = q.get('marques');
   if (marques === 'toutes') sel.brands = 'all';
   else if (marques !== null) sel.brands = marques.split(',').filter(Boolean);
+  // Sans paramètre : marques par défaut du pays (sauf si la sélection mémorisée est déjà de ce pays).
+  else if (sel.country !== base.country) sel.brands = defaultBrands(sel.country);
   const r = Number(q.get('rayon'));
   if (r >= 1 && r <= 50) sel.radiusKm = Math.round(r);
   return sel;

@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION, paths, type CountryCode, type Meta } from '../shared/schema';
+import { buildSpain } from './es';
 import { buildFrance } from './fr';
 import { errMsg } from './lib/http';
 import { log } from './lib/log';
@@ -24,8 +25,10 @@ export async function run(opts: RunOptions): Promise<boolean> {
 
   for (const c of opts.countries) {
     try {
-      const m = c === 'FR' ? await buildFrance({ outDir: opts.outDir, previous, fast: opts.fast, generatedAt }) : null;
-      if (c === 'ES') log.info('ES : pipeline prévu en phase 6, ignoré');
+      const m =
+        c === 'FR'
+          ? await buildFrance({ outDir: opts.outDir, previous, fast: opts.fast, generatedAt })
+          : await buildSpain({ outDir: opts.outDir, previous, generatedAt });
       if (m) meta.countries[c] = m;
     } catch (e) {
       log.error(`${c} : erreur inattendue : ${errMsg(e)}`);

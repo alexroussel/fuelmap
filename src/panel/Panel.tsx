@@ -6,6 +6,7 @@ import type { StationTable } from '../data';
 import { zoneCandidates, type PriceStats } from '../filter';
 import { euro, int } from '../format';
 import { MODE_LABELS, SEARCH_PLACEHOLDERS, defaultBrands, type Selection, type ZoneMode } from '../state';
+import { COARSE_ACCURACY_M, accuracyLabel } from '../geo';
 import { BrandFilter } from './BrandFilter';
 import { ZoneSearch } from './ZoneSearch';
 
@@ -19,7 +20,7 @@ interface Props {
   /** Statistiques de toute la sélection (pas seulement la partie visible). */
   stats: PriceStats | null;
   shown: number;
-  locate: { busy: boolean; error: string | null; run: () => void };
+  locate: { busy: boolean; error: string | null; accuracy: number | null; run: () => void };
   expanded: boolean;
   onToggleExpanded: () => void;
   view: 'map' | 'list';
@@ -88,6 +89,11 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
         ))}
       </section>
 
+      {/* Mobile : bouton explicite pour déplier la feuille (pays, zone, marques sont dans le corps). */}
+      <button type="button" class="sheet-toggle" onClick={onToggleExpanded} aria-expanded={expanded}>
+        {expanded ? 'Réduire ▾' : `${sel.country === 'ES' ? 'Espagne' : 'France'} · zone · marques ▴`}
+      </button>
+
       <div class="panel-body">
         <section class="countries" aria-label="Pays">
           {COUNTRIES.map(([c, label]) => {
@@ -112,10 +118,19 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
               <path d="M12 2v3M12 19v3M2 12h3M19 12h3" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
               <circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2" />
             </svg>
-            <span>{locate.busy ? 'Localisation…' : 'Autour de moi'}</span>
+            <span>{locate.busy && locate.accuracy === null ? 'Localisation…' : 'Autour de moi'}</span>
           </button>
         </section>
         {locate.error && <p class="error small">{locate.error}</p>}
+        {sel.mode === 'near' && locate.accuracy !== null && (
+          <p class={`small ${locate.accuracy > COARSE_ACCURACY_M ? 'warn' : 'muted'}`}>
+            Position {accuracyLabel(locate.accuracy)}
+            {locate.busy ? ' · affinage…' : ''}
+            {locate.accuracy > COARSE_ACCURACY_M && !locate.busy
+              ? ' : approximative (réseau). Activez la localisation précise / le GPS de l’appareil puis réessayez.'
+              : ''}
+          </p>
+        )}
 
         {sel.mode === 'near' ? (
           <section class="radius">

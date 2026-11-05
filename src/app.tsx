@@ -4,6 +4,7 @@ import { paths, type CountryCode, type Meta, type ZonesFile } from '../shared/sc
 import { loadJson, loadMeta, loadStations, type StationTable } from './data';
 import { bounds, filterStations, priceStats, zonePredicate, type PriceStats } from './filter';
 import { euro, int } from './format';
+import { locateBest } from './geo';
 import { ListView } from './list/ListView';
 import { LIVE_MAX_STATIONS, countInBounds, liveRefreshFr } from './live';
 import { MapView } from './map/MapView';
@@ -44,11 +45,6 @@ interface CountryData {
   zones: ZonesFile;
 }
 
-const GEO_ERRORS: Record<number, string> = {
-  1: 'Géolocalisation refusée : autorisez-la dans votre navigateur.',
-  2: 'Position indisponible.',
-  3: 'La géolocalisation a pris trop de temps.',
-};
 
 export function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
@@ -56,7 +52,9 @@ export function App() {
   const [error, setError] = useState<string | null>(null);
   const [sel, setSel] = useState<Selection>(initialSelection);
   const [visible, setVisible] = useState<PriceStats | null>(null);
-  const [locate, setLocate] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
+  const [locate, setLocate] = useState<{ busy: boolean; error: string | null; accuracy: number | null }>({ busy: false, error: null, accuracy: null });
+  const stopLocate = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopLocate.current?.(), []);
   const [expanded, setExpanded] = useState(false);
   const [view, setView] = useState<'map' | 'list'>('map');
   const [focus, setFocus] = useState<{ i: number } | null>(null);
@@ -112,17 +110,22 @@ export function App() {
   }, [current, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
 
   const runLocate = () => {
-    if (!navigator.geolocation) return setLocate({ busy: false, error: 'Géolocalisation non disponible sur cet appareil.' });
-    setLocate({ busy: true, error: null });
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setLocate({ busy: false, error: null });
-        update({ mode: 'near', zone: null, near: { lat: pos.coords.latitude, lon: pos.coords.longitude } });
+    stopLocate.current?.();
+    setLocate({ busy: true, error: null, accuracy: null });
+    stopLocate.current = locateBest(
+      (fix) => {
+        setLocate((l) => ({ ...l, accuracy: fix.accuracy }));
+        update({ mode: 'near', zone: null, near: { lat: fix.lat, lon: fix.lon } });
       },
-      (err) => setLocate({ busy: false, error: GEO_ERRORS[err.code] ?? 'Géolocalisation impossible.' }),
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 300000 },
+      () => setLocate((l) => ({ ...l, busy: false })),
+      (error) => setLocate({ busy: false, error, accuracy: null }),
     );
   };
+
+  // Quitter le mode « Autour de moi » arrête le suivi de position.
+  useEffect(() => {
+    if (sel.mode !== 'near') stopLocate.current?.();
+  }, [sel.mode]);
 
   const liveBlocked = useMemo(() => {
     if (!current || !viewBounds) return 'carte non prête';
@@ -162,7 +165,7 @@ export function App() {
         table={current.table}
         indices={filtered.indices}
         fuelIndex={fuelIndex}
-        near={sel.mode === 'near' && sel.near ? { ...sel.near, radiusKm: sel.radiusKm } : null}
+        near={sel.mode === 'near' && sel.near ? { ...sel.near, radiusKm: sel.radiusKm, accuracy: locate.accuracy } : null}
         fit={fit}
         padding={padding}
         dark={dark}

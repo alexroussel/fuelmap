@@ -222,5 +222,22 @@ Couverture : de 65,8 % à 70,5 %. Le reste est surtout composé de vrais indépe
 - **« Autour de moi »** ne cherche que dans le pays sélectionné : près de la frontière, il faut changer de pays pour voir l'autre côté. La comparaison frontalière est prévue en V2 (statistiques).
 - **Cadrage du mode Pays** : en Espagne, il montre la péninsule et les Baléares, sans les Canaries, accessibles par la recherche (Canarias / Las Palmas / Santa Cruz de Tenerife).
 
+## D42 — Mobile : feuille du bas (correctif du 04/11, retour utilisateur)
+Symptôme : sur téléphone, seuls les carburants étaient accessibles, le reste du panneau sortait de l'écran. Deux causes :
+1. Rien n'indiquait qu'il fallait toucher la petite barre grise pour déplier la feuille, et la feuille fermée ne défilait pas.
+2. Hauteurs en `vh` : sur mobile, elles incluent la zone cachée par la barre d'adresse, et le bas de la feuille passait dessous.
+
+Correctifs :
+- **Feuille fermée** : résumé, fraîcheur sur une ligne, carburants et un bouton visible « France · zone · marques ▴ ».
+- **Feuille dépliée** : hauteur de `88dvh` (`dvh` = hauteur réellement visible, avec `vh` en repli) et corps défilant (`min-height: 0` sur l'enfant flex, faute de quoi il ne rétrécit pas et ne défile pas).
+- **Carte** : `100dvh`.
+
+## D43 — « Autour de moi » : haute précision et affinage
+Symptôme : la position semblait déduite de l'adresse IP. La demande était faite en basse précision et acceptait une position en cache de 5 min, ce qui donne une position réseau souvent à plusieurs kilomètres près.
+- **Nouvelle demande** : `watchPosition` en haute précision (GPS), sans cache (`maximumAge: 0`).
+- **Affinage** : chaque position nettement plus précise (incertitude au moins 30 % plus faible) remplace la précédente. Le suivi s'arrête à 50 m de précision ou au bout de 20 s, ou si l'on quitte le mode.
+- **Affichage** : le panneau indique « Position ± 25 m » (ou « affinage… »). Au-delà de 1 km, un message conseille d'activer la localisation précise ou le GPS. La carte montre un point bleu et le cercle d'incertitude.
+- **Limite** : sur un ordinateur sans GPS, le navigateur ne peut fournir qu'une position réseau. Le message de précision le rend visible.
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

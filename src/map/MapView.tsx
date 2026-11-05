@@ -19,7 +19,7 @@ export interface MapProps {
   table: StationTable;
   indices: Int32Array;
   fuelIndex: number;
-  near: { lat: number; lon: number; radiusKm: number } | null;
+  near: { lat: number; lon: number; radiusKm: number; accuracy: number | null } | null;
   /** Emprise à cadrer ; un nouvel objet déclenche le recadrage. */
   fit: { bounds: [number, number, number, number]; maxZoom?: number } | null;
   /** Marge (px) occupée par le panneau, pour cadrer la zone dans la partie visible. */
@@ -110,7 +110,13 @@ export function MapView(props: MapProps) {
     (m.getSource(SOURCE) as GeoJSONSource).setData(toGeoJson(table, indices, fuelIndex));
     (m.getSource(NEAR_SOURCE) as GeoJSONSource).setData({
       type: 'FeatureCollection',
-      features: near ? [circlePolygon(near.lat, near.lon, near.radiusKm)] : [],
+      features: near
+        ? [
+            circlePolygon(near.lat, near.lon, near.radiusKm),
+            ...(near.accuracy ? [{ ...circlePolygon(near.lat, near.lon, near.accuracy / 1000, 48), properties: { kind: 'accuracy' } }] : []),
+            { type: 'Feature', properties: { kind: 'me' }, geometry: { type: 'Point', coordinates: [near.lon, near.lat] } } as GeoJSON.Feature,
+          ]
+        : [],
     });
     recolor();
   };
@@ -172,7 +178,7 @@ export function MapView(props: MapProps) {
     };
   }, []);
 
-  useEffect(pushData, [props.table, props.indices, props.fuelIndex, props.near]);
+  useEffect(pushData, [props.table, props.indices, props.fuelIndex, props.near?.lat, props.near?.lon, props.near?.radiusKm, props.near?.accuracy]);
 
   const styleUrl = useRef(props.dark ? STYLE_DARK : STYLE_LIGHT);
   useEffect(() => {

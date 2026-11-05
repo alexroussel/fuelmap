@@ -126,6 +126,8 @@ input {
 
 .panel-body {
   flex: 1;
+  /* Sans min-height: 0, un enfant flex ne rétrécit pas sous son contenu et ne défile pas. */
+  min-height: 0;
   overflow-y: auto;
   padding: 4px 16px 16px;
   overscroll-behavior: contain;
@@ -139,7 +141,8 @@ input {
   margin: 16px 0 6px;
 }
 
-.sheet-handle {
+.sheet-handle,
+.sheet-toggle {
   display: none;
 }
 
@@ -792,25 +795,46 @@ input {
 /* ------------------------------------------------------------------ mobile : panneau en feuille du bas */
 
 @media (max-width: 767px) {
+  /* `dvh` = hauteur réellement visible (hors barre d'adresse du navigateur mobile) ; `vh` en repli. */
+  .app {
+    height: 100vh;
+    height: 100dvh;
+  }
+
   .panel {
     top: auto;
     left: 0;
     right: 0;
     bottom: 0;
     width: auto;
-    max-height: 32vh;
     border-radius: 16px 16px 0 0;
     border-bottom: 0;
     padding-bottom: env(safe-area-inset-bottom);
-    transition: max-height 0.25s ease;
   }
 
+  /* Fermée : résumé, fraîcheur sur une ligne, carburants et bouton « zone · marques ». */
+  .panel:not(.expanded) .panel-body,
+  .panel:not(.expanded) .freshness > p:not(:first-child) {
+    display: none;
+  }
+
+  /* Ouverte : hauteur fixe dans la partie visible de l'écran, le corps défile. */
   .panel.expanded {
-    max-height: 82vh;
+    height: 88vh;
+    height: 88dvh;
   }
 
-  .panel:not(.expanded) .panel-body {
-    overflow: hidden;
+  .sheet-toggle {
+    display: block;
+    margin: 0 16px 10px;
+    padding: 9px 12px;
+    border: 1px solid var(--accent);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 0.9rem;
+    cursor: pointer;
   }
 
   .sheet-handle {
@@ -837,7 +861,7 @@ input {
 
   .list-view {
     left: 0;
-    padding: 12px 12px calc(34vh + 16px);
+    padding: 12px 12px 280px; /* place pour la feuille fermée */
   }
 
   .list-stats {

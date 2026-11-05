@@ -49,13 +49,22 @@ export function stationLayers(): LayerSpecification[] {
       id: 'near-fill',
       type: 'fill',
       source: NEAR_SOURCE,
+      filter: ['!', ['has', 'kind']],
       paint: { 'fill-color': '#2b7bb9', 'fill-opacity': 0.06 },
     },
     {
       id: 'near-line',
       type: 'line',
       source: NEAR_SOURCE,
+      filter: ['!', ['has', 'kind']],
       paint: { 'line-color': '#2b7bb9', 'line-width': 1.5, 'line-dasharray': [2, 2] },
+    },
+    {
+      id: 'near-accuracy',
+      type: 'fill',
+      source: NEAR_SOURCE,
+      filter: ['==', ['get', 'kind'], 'accuracy'],
+      paint: { 'fill-color': '#1a73e8', 'fill-opacity': 0.15 },
     },
     {
       id: 'clusters',
@@ -111,6 +120,13 @@ export function stationLayers(): LayerSpecification[] {
         'text-allow-overlap': true,
       },
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.35)', 'text-halo-width': 1 },
+    },
+    {
+      id: 'near-me',
+      type: 'circle',
+      source: NEAR_SOURCE,
+      filter: ['==', ['get', 'kind'], 'me'],
+      paint: { 'circle-color': '#1a73e8', 'circle-radius': 7, 'circle-stroke-width': 3, 'circle-stroke-color': '#ffffff' },
     },
   ];
 }

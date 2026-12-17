@@ -89,9 +89,6 @@ export const FAMILIES: FamilyDef[] = (() => {
   return [...out.values()];
 })();
 
-/** Sélection par défaut du filtre marques : le groupe TotalEnergies, AS 24 compris (désactivable). */
-export const DEFAULT_BRANDS = ['total', 'total-access', 'elan', 'as24'];
-
 /**
  * Règles appliquées dans l'ordre au nom replié (cf. `fold`). La première qui correspond gagne,
  * donc les plus spécifiques passent en premier (Total Access avant Total, Campsa avant Repsol…).

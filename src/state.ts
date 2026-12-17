@@ -1,4 +1,3 @@
-import { DEFAULT_BRANDS } from '../shared/brands';
 import type { FuelCode } from '../shared/fuels';
 import type { CountryCode } from '../shared/schema';
 
@@ -18,11 +17,11 @@ export interface Selection {
 }
 
 /**
- * Marques cochées par défaut : le groupe TotalEnergies en France, toutes les marques en Espagne
- * où le groupe n'a que 2 stations (choix utilisateur, DECISIONS.md D38).
+ * Marques cochées par défaut : toutes les enseignes, en France comme en Espagne (choix utilisateur,
+ * DECISIONS.md D38 et D44). Le paramètre pays reste pour pouvoir différencier plus tard.
  */
-export function defaultBrands(country: CountryCode): string[] | 'all' {
-  return country === 'ES' ? 'all' : [...DEFAULT_BRANDS];
+export function defaultBrands(_country: CountryCode): string[] | 'all' {
+  return 'all';
 }
 
 export const DEFAULT_SELECTION: Selection = {

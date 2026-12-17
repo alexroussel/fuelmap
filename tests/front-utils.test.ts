@@ -54,9 +54,9 @@ describe('état dans l’URL', () => {
     expect(toQuery(DEFAULT_SELECTION)).toBe('');
   });
   it('aller-retour', () => {
-    const sel = { ...DEFAULT_SELECTION, mode: 'dep' as const, zone: '38', fuel: 'e10' as const, brands: 'all' as const, radiusKm: 25 };
+    const sel = { ...DEFAULT_SELECTION, mode: 'dep' as const, zone: '38', fuel: 'e10' as const, brands: ['total', 'elan'], radiusKm: 25 };
     const q = toQuery(sel);
-    expect(q).toBe('?zone=dep%3A38&carburant=e10&marques=toutes&rayon=25');
+    expect(q).toBe('?zone=dep%3A38&carburant=e10&marques=total%2Celan&rayon=25');
     expect(fromQuery(q)).toEqual({ ...sel, near: null });
   });
   it('ne met jamais la position « Autour de moi » dans l’URL', () => {
@@ -72,8 +72,8 @@ describe('état dans l’URL', () => {
     expect(fromQuery('?pays=ES').brands).toBe('all');
     expect(toQuery({ ...DEFAULT_SELECTION, country: 'ES', brands: 'all' })).toBe('?pays=ES');
     expect(toQuery({ ...DEFAULT_SELECTION, country: 'ES', brands: ['repsol'] })).toBe('?pays=ES&marques=repsol');
-    // Retour en France depuis une sélection espagnole mémorisée : défaut France (TotalEnergies).
-    expect(fromQuery('?pays=FR', { ...DEFAULT_SELECTION, country: 'ES', brands: 'all' }).brands).toEqual(DEFAULT_SELECTION.brands);
+    // Retour en France depuis une sélection espagnole mémorisée : défaut France (toutes, D44).
+    expect(fromQuery('?pays=FR', { ...DEFAULT_SELECTION, country: 'ES', brands: ['repsol'] }).brands).toBe('all');
   });
   it('liste de marques', () => {
     expect(fromQuery('?marques=esso,bp').brands).toEqual(['esso', 'bp']);

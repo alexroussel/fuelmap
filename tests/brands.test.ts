@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRANDS, BRAND_BY_ID, DEFAULT_BRANDS, FAMILIES, OTHER_BRAND, brandFromName, brandFromWikidata, resolveBrand } from '../shared/brands';
+import { BRANDS, BRAND_BY_ID, FAMILIES, OTHER_BRAND, brandFromName, brandFromWikidata, resolveBrand } from '../shared/brands';
 import { fold } from '../shared/text';
 
 /** Cas réels relevés dans le référentiel data.gouv, les tags OSM et les Rótulos espagnols (03/11/2026). */
@@ -182,7 +182,6 @@ describe('catalogue', () => {
   it('le groupe TotalEnergies regroupe ses enseignes, AS 24 compris', () => {
     const fam = FAMILIES.find((f) => f.id === 'totalenergies');
     expect(fam?.brands).toEqual(['total', 'total-access', 'elan', 'as24']);
-    expect(DEFAULT_BRANDS).toEqual(fam?.brands);
   });
 });
 

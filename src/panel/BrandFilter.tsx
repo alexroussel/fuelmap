@@ -26,7 +26,7 @@ export function BrandFilter({ available, counts, value, defaults, onChange }: Pr
   const families = FAMILIES.map((f) => ({ ...f, brands: f.brands.filter((b) => avail.has(b)) }))
     .filter((f) => f.brands.length)
     .map((f) => ({ ...f, count: f.brands.reduce((s, b) => s + (counts.get(b) ?? 0), 0) }))
-    // TotalEnergies en tête (sélection par défaut), « Autres » en dernier, le reste par nombre de stations.
+    // TotalEnergies en tête, « Autres » en dernier, le reste par nombre de stations.
     .sort((a, b) => rank(a.id) - rank(b.id) || b.count - a.count);
 
   const set = (brands: Iterable<string>) => {
@@ -42,8 +42,8 @@ export function BrandFilter({ available, counts, value, defaults, onChange }: Pr
   return (
     <div class="brands">
       <label class="brand-row all">
-        {/* Décocher « Toutes » revient à la sélection par défaut du pays (France : TotalEnergies) ;
-            si ce défaut est « toutes » (Espagne), on part d'une sélection vide à cocher. */}
+        {/* Décocher « Toutes » revient à la sélection par défaut du pays ; si ce défaut est
+            « toutes » (cas actuel en France et en Espagne), on part d'une sélection vide à cocher. */}
         <input type="checkbox" checked={all} onChange={() => onChange(all ? (defaults === 'all' ? [] : defaults.filter((b) => avail.has(b))) : 'all')} />
         <span>Toutes les marques</span>
       </label>

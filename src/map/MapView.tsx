@@ -5,6 +5,7 @@ import { render, type VNode } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { StationTable } from '../data';
 import { priceStats, type PriceStats } from '../filter';
+import { BADGE_PREFIX, PIXEL_RATIO, drawBadge, logoUrl } from './badges';
 import { NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
 
 // MapLibre 6 charge son worker depuis un fichier séparé : on laisse Vite l'émettre et on lui donne l'URL.
@@ -40,6 +41,7 @@ function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.Fe
   const bit = 1 << fi;
   const price = t.price[fi]!;
   const time = t.time[fi]!;
+  const brands = t.brands;
   const features: GeoJSON.Feature<GeoJSON.Point>[] = new Array(indices.length);
   for (let k = 0; k < indices.length; k++) {
     const i = indices[k]!;
@@ -50,6 +52,7 @@ function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.Fe
       geometry: { type: 'Point', coordinates: [t.lon[i]!, t.lat[i]!] },
       properties: {
         i,
+        b: brands[t.brand[i]!] ?? 'other',
         p: rupture ? RUPTURE_PRICE : price[i]!,
         r: rupture ? 1 : 0,
         s: !rupture && time[i]! > 0 && now - time[i]! > STALE_MS ? 1 : 0,
@@ -134,7 +137,7 @@ export function MapView(props: MapProps) {
       clusterRadius: 42,
       clusterProperties: { minP: ['min', ['get', 'p']] },
     });
-    for (const layer of stationLayers()) m.addLayer(layer as LayerSpecification);
+    for (const layer of stationLayers(latest.current.dark)) m.addLayer(layer as LayerSpecification);
     ready.current = true;
     pushData();
   };
@@ -154,6 +157,20 @@ export function MapView(props: MapProps) {
     m.touchZoomRotate.disableRotation();
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     m.on('style.load', addOverlay);
+    // Pastilles d'enseigne créées à la première utilisation (et recréées après un changement de
+    // style). MapLibre 6 attend que le résolveur ait ajouté l'image avant de placer le symbole.
+    m.setMissingStyleImageResolver((id) => {
+      if (!id.startsWith(BADGE_PREFIX)) return;
+      const brand = id.slice(BADGE_PREFIX.length);
+      m.addImage(id, drawBadge(brand), { pixelRatio: PIXEL_RATIO });
+      const url = logoUrl(brand);
+      if (!url) return;
+      const img = new Image();
+      img.onload = () => {
+        if (m.hasImage(id)) m.updateImage(id, drawBadge(brand, img));
+      };
+      img.src = url;
+    });
     m.on('moveend', recolor);
 
     m.on('click', 'clusters', async (e) => {

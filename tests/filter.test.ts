@@ -56,8 +56,11 @@ const t = decodeStations(file);
 const ids = (sel: Partial<Selection>) => Array.from(filterStations(t, zones, { ...DEFAULT_SELECTION, ...sel }).indices, (i) => t.id[i]);
 
 describe('filterStations', () => {
-  it('par défaut : groupe TotalEnergies, gazole vendu (rupture temporaire comprise)', () => {
-    expect(ids({})).toEqual([1, 2, 3]);
+  it('par défaut : toutes les marques, gazole vendu (rupture temporaire comprise)', () => {
+    expect(ids({})).toEqual([1, 2, 3, 4]);
+  });
+  it('groupe TotalEnergies', () => {
+    expect(ids({ brands: ['total', 'total-access', 'elan', 'as24'] })).toEqual([1, 2, 3]);
   });
   it('toutes les marques', () => {
     expect(ids({ brands: 'all' })).toEqual([1, 2, 3, 4]);

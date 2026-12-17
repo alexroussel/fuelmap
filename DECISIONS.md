@@ -239,5 +239,41 @@ Symptôme : la position semblait déduite de l'adresse IP. La demande était fai
 - **Affichage** : le panneau indique « Position ± 25 m » (ou « affinage… »). Au-delà de 1 km, un message conseille d'activer la localisation précise ou le GPS. La carte montre un point bleu et le cercle d'incertitude.
 - **Limite** : sur un ordinateur sans GPS, le navigateur ne peut fournir qu'une position réseau. Le message de précision le rend visible.
 
+## D44 — Toutes les enseignes par défaut, marqueurs avec enseigne et prix dessous (retour utilisateur, 17/12)
+**Marques** : le filtre part de « Toutes les marques » en France aussi, ce qui remplace le défaut TotalEnergies de D38. `defaultBrands()` renvoie `'all'` pour les deux pays. Une ancienne sélection mémorisée sans paramètre `marques` (l'ancien défaut) devient donc « toutes ». Un choix explicite, par exemple `marques=total,elan`, est conservé.
+
+**Marqueurs à partir du zoom 11,5** (inspirés de la capture fournie) :
+- **Centre** : une pastille de l'enseigne dans un disque blanc.
+- **Anneau** : il garde la couleur du prix relatif.
+- **Prix** : écrit **sous** le marqueur, en gras foncé avec un halo, ou en clair en mode sombre.
+- **Chevauchements** : les prix les moins chers sont prioritaires (`symbol-sort-key`), les autres réapparaissent en zoomant. Les pastilles, elles, s'affichent toujours.
+- **Prix anciens** : pastille et prix sont atténués au-delà de 48 h.
+
+**Pastilles plutôt que logos officiels** : les logos sont des marques déposées. Sur Wikimedia Commons, ils sont incomplets, souvent réduits à des logotypes, et l'API limitait les requêtes. `src/map/badges.ts` dessine donc dans un canvas un disque aux couleurs de l'enseigne avec un sigle (TE, E.L, U, ITM…). Les enseignes sans couleur définie ont leurs initiales sur fond gris, « Autres » une pompe.
+- **Logos réels** : un PNG dans `src/assets/logos/<id>.png` remplace automatiquement la pastille (voir D45).
+- **Chargement** : les images sont créées à la demande par `map.setMissingStyleImageResolver`. MapLibre 6 n'attend plus l'événement `styleimagemissing`, et les symboles restaient vides.
+
+## D45 — Logos d'enseigne réels (demande utilisateur, 17/12)
+`tools/logos.mjs` télécharge, recadre et enregistre 36 logos, en PNG 128 px à fond transparent, dans `src/assets/logos/` (versionnés). Les sources et licences sont dans `src/assets/logos/SOURCES.md`, généré par le même script.
+
+**Sources**
+- **Icône carrée du site officiel** (apple-touch-icon, icône SVG ou favicon PNG) : TotalEnergies, Carrefour, Auchan/Alcampo, BP, Shell, Eni, Moeve, Galp, Ballenoil, Plenoil, Petroprix, bonÀrea, Eroski, DISA, GasExpress, Beroil, Meroil, HAM.
+- **Wikimedia Commons** :
+  - en domaine public (logos textuels) : Elan, AS 24, Netto, E.Leclerc, Esso, Avia, Dyneff, Casino, Cora, Vito, Repsol, Petronor, Q8, Esclat, Tamoil ;
+  - Campsa en CC BY-SA 4.0.
+- **Recadrage** des logos trop larges pour un petit disque, en gardant le symbole : Leclerc, Repsol, Petronor, Casino, AS 24, TotalEnergies sans son texte.
+
+**Exclus**
+- L'icône d'esso.fr est le Pégase de Mobil : remplacée par le logo Esso.
+- Celle du groupe des Mousquetaires ne représente pas l'enseigne Intermarché.
+
+**Sans logo** : Intermarché, Système U, AN Energéticos, Valcarce, Agla, Petrocat et GM Oil. Elles gardent la pastille de D44, qui sert aussi pendant le chargement.
+
+**Affichage**
+- Disque blanc de 40 px dans un anneau de la couleur du prix, rayon 23 px.
+- Logo à 62 % du diamètre en hauteur et jusqu'à 80 % en largeur.
+
+**Cadre légal** : les logos sont des marques de leurs propriétaires, affichés uniquement pour identifier l'enseigne (mention dans la fenêtre « Sources »).
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

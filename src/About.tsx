@@ -65,7 +65,7 @@ export function About({ open, onClose, meta }: Props) {
         </li>
         <li>
           <b>Logos des enseignes</b> : marques de leurs propriétaires respectifs, affichées uniquement pour identifier
-          l'enseigne de chaque station. Icônes des sites officiels et fichiers de{' '}
+          l'enseigne de chaque station. Icônes des sites et applications officiels, et fichiers de{' '}
           <a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer">
             Wikimedia Commons
           </a>{' '}

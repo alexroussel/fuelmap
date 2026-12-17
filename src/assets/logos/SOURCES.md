@@ -10,6 +10,8 @@ tableau sont représentées par une pastille dessinée (`src/map/badges.ts`).
 | `total-access` | [www.totalenergies.fr](https://www.totalenergies.fr) | Icône du site officiel (comme `total`), recadré |
 | `elan` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:Logo_Elan.svg) | Domaine public (Commons) |
 | `as24` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:LOGO_AS_24.png) | Domaine public (Commons), recadré |
+| `intermarche` | [apps.apple.com](https://apps.apple.com/fr/app/intermarch%C3%A9-courses-en-ligne/id605305737) | Icône de l'application officielle (App Store) |
+| `systeme-u` | [apps.apple.com](https://apps.apple.com/fr/app/mon-magasin-u-carte-fid%C3%A9lit%C3%A9/id479847099) | Icône de l'application officielle (App Store), recadré |
 | `netto` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:French_Netto_logo_2019.svg) | Domaine public (Commons) |
 | `carrefour` | [www.carrefour.fr](https://www.carrefour.fr) | Icône du site officiel |
 | `leclerc` | [commons.wikimedia.org](https://commons.wikimedia.org/wiki/File:E.Leclerc_logo.svg) | Domaine public (Commons), recadré |

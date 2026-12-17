@@ -19,6 +19,8 @@ const commons = (file) => {
   };
 };
 const site = (url) => ({ url, page: new URL(url).origin });
+/** Icône d'une application officielle sur l'App Store (quand le site bloque les robots). */
+const appStore = (url, page) => ({ url, page, licence: "Icône de l'application officielle (App Store)" });
 
 /**
  * id de marque (shared/brands.ts) → source. `crop` = [x0, y0, x1, y1] en fraction de l'image,
@@ -29,6 +31,20 @@ const LOGOS = {
   'total-access': { same: 'total' },
   elan: { ...commons('Logo Elan.svg'), licence: 'Domaine public (Commons)' },
   as24: { ...commons('LOGO AS 24.png'), crop: [0, 0, 0.72, 1], licence: 'Domaine public (Commons)' },
+  // intermarche.com est protégé par une vérification anti-robot : icône de l'application.
+  intermarche: appStore(
+    'https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/9f/45/a3/9f45a338-a9a1-b187-d1a9-e38cea93e9a4/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/512x512bb.png',
+    'https://apps.apple.com/fr/app/intermarch%C3%A9-courses-en-ligne/id605305737',
+  ),
+  // Disque « U » de l'application Mon Magasin U, découpé en rond (le fond bleu est retiré).
+  'systeme-u': {
+    ...appStore(
+      'https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/55/0f/38/550f3838-1be4-fb7e-917b-b89c226a0752/AppIcon-prod-0-0-1x_U007emarketing-0-11-0-85-220.png/512x512bb.png',
+      'https://apps.apple.com/fr/app/mon-magasin-u-carte-fid%C3%A9lit%C3%A9/id479847099',
+    ),
+    crop: [0.2, 0.2, 0.8, 0.8],
+    circle: true,
+  },
   netto: { ...commons('French Netto logo 2019.svg'), licence: 'Domaine public (Commons)' },
   carrefour: { ...site('https://www.carrefour.fr/android-chrome-192x192.png'), licence: 'Icône du site officiel' },
   leclerc: { ...commons('E.Leclerc logo.svg'), crop: [0.79, 0, 1, 1], licence: 'Domaine public (Commons)' },
@@ -92,6 +108,13 @@ async function build(id, src) {
         .png()
         .toBuffer(),
     );
+  }
+  if (src.circle) {
+    // Masque rond : ne garde que le disque inscrit (logo rond posé sur un fond d'icône).
+    const buf = await img.png().toBuffer();
+    const { width, height } = await sharp(buf).metadata();
+    const mask = Buffer.from(`<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg"><circle cx="${width / 2}" cy="${height / 2}" r="${Math.min(width, height) / 2}"/></svg>`);
+    img = sharp(await sharp(buf).composite([{ input: mask, blend: 'dest-in' }]).png().toBuffer());
   }
   // Retire les marges unies, puis centre dans un carré transparent.
   const trimmed = await img.trim({ threshold: 12 }).png().toBuffer().catch(() => img.png().toBuffer());

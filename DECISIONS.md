@@ -254,10 +254,13 @@ Symptôme : la position semblait déduite de l'adresse IP. La demande était fai
 - **Chargement** : les images sont créées à la demande par `map.setMissingStyleImageResolver`. MapLibre 6 n'attend plus l'événement `styleimagemissing`, et les symboles restaient vides.
 
 ## D45 — Logos d'enseigne réels (demande utilisateur, 17/12)
-`tools/logos.mjs` télécharge, recadre et enregistre 36 logos, en PNG 128 px à fond transparent, dans `src/assets/logos/` (versionnés). Les sources et licences sont dans `src/assets/logos/SOURCES.md`, généré par le même script.
+`tools/logos.mjs` télécharge, recadre et enregistre 38 logos, en PNG 128 px à fond transparent, dans `src/assets/logos/` (versionnés). Les sources et licences sont dans `src/assets/logos/SOURCES.md`, généré par le même script.
 
 **Sources**
 - **Icône carrée du site officiel** (apple-touch-icon, icône SVG ou favicon PNG) : TotalEnergies, Carrefour, Auchan/Alcampo, BP, Shell, Eni, Moeve, Galp, Ballenoil, Plenoil, Petroprix, bonÀrea, Eroski, DISA, GasExpress, Beroil, Meroil, HAM.
+- **Icône de l'application officielle sur l'App Store** :
+  - Intermarché : intermarche.com bloque les robots (vérification DataDome, non contournée) ;
+  - Système U : disque « U » de l'application Mon Magasin U, découpé en rond (correctif du 17/12, retour utilisateur).
 - **Wikimedia Commons** :
   - en domaine public (logos textuels) : Elan, AS 24, Netto, E.Leclerc, Esso, Avia, Dyneff, Casino, Cora, Vito, Repsol, Petronor, Q8, Esclat, Tamoil ;
   - Campsa en CC BY-SA 4.0.
@@ -266,8 +269,9 @@ Symptôme : la position semblait déduite de l'adresse IP. La demande était fai
 **Exclus**
 - L'icône d'esso.fr est le Pégase de Mobil : remplacée par le logo Esso.
 - Celle du groupe des Mousquetaires ne représente pas l'enseigne Intermarché.
+- La bannière Intermarché du site du groupe est trop large pour un petit disque.
 
-**Sans logo** : Intermarché, Système U, AN Energéticos, Valcarce, Agla, Petrocat et GM Oil. Elles gardent la pastille de D44, qui sert aussi pendant le chargement.
+**Sans logo** : AN Energéticos, Valcarce, Agla, Petrocat et GM Oil. Elles gardent la pastille de D44, qui sert aussi pendant le chargement.
 
 **Affichage**
 - Disque blanc de 40 px dans un anneau de la couleur du prix, rayon 23 px.

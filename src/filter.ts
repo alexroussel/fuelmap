@@ -123,12 +123,24 @@ export function priceStats(t: StationTable, fi: number, indices: ArrayLike<numbe
   };
 }
 
+/** Part basse de l'échelle de couleur considérée comme « verte » (anneaux des moins chères). */
+export const GREEN_SHARE = 0.25;
+
 /**
  * Stations à mettre en avant (D46) : les `n` moins chères parmi `indices` (ruptures et prix
  * absents exclus), plus toutes les ex æquo du prix minimum. `star` marque celles au prix
- * minimum, limitées à `maxStars` pour ne pas couvrir la carte d'étiquettes.
+ * minimum, limitées à `maxStars` pour ne pas couvrir la carte d'étiquettes. Les stations non
+ * étoilées au-dessus de `maxPrice` (hors de la partie verte de l'échelle) sont écartées : un
+ * anneau vert sur un prix orange ou rouge prêterait à confusion.
  */
-export function cheapest(t: StationTable, fi: number, indices: ArrayLike<number>, n = 3, maxStars = 5): { i: number; star: boolean }[] {
+export function cheapest(
+  t: StationTable,
+  fi: number,
+  indices: ArrayLike<number>,
+  n = 3,
+  maxStars = 5,
+  maxPrice = Infinity,
+): { i: number; star: boolean }[] {
   const col = t.price[fi]!;
   const bit = 1 << fi;
   const valid: number[] = [];
@@ -146,6 +158,7 @@ export function cheapest(t: StationTable, fi: number, indices: ArrayLike<number>
     if (out.length >= n && !(atMin && stars < maxStars)) break;
     const star = atMin && stars < maxStars;
     if (star) stars++;
+    else if (col[i]! > maxPrice) break;
     out.push({ i, star });
   }
   return out;

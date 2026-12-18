@@ -4,8 +4,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { render, type VNode } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { StationTable } from '../data';
-import { cheapest, priceStats, type PriceStats } from '../filter';
+import { GREEN_SHARE, cheapest, priceStats, type PriceStats } from '../filter';
 import { BADGE_PREFIX, BEST_TAG, PIXEL_RATIO, PRICE_PILL, drawBadge, drawBestTag, logoUrl, pricePill } from './badges';
+import { hiddenBy, type Rect } from './viewport';
 import { BEST_SOURCE, CLUSTER_MAX_ZOOM, NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
 
 // MapLibre 6 charge son worker depuis un fichier séparé : on laisse Vite l'émettre et on lui donne l'URL.
@@ -62,6 +63,14 @@ function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.Fe
   return { type: 'FeatureCollection', features };
 }
 
+/** Rectangle du panneau dans le repère de la carte, ou null (absent ou vide). */
+function panelRect(m: MlMap): Rect | null {
+  const el = document.querySelector('.panel')?.getBoundingClientRect();
+  if (!el || el.width === 0 || el.height === 0) return null;
+  const c = m.getContainer().getBoundingClientRect();
+  return { left: el.left - c.left, top: el.top - c.top, right: el.right - c.left, bottom: el.bottom - c.top };
+}
+
 export function MapView(props: MapProps) {
   const container = useRef<HTMLDivElement>(null);
   const map = useRef<MlMap | null>(null);
@@ -92,10 +101,14 @@ export function MapView(props: MapProps) {
     if (!m || !ready.current) return;
     const { table: t, indices, fuelIndex } = latest.current;
     const b = m.getBounds();
+    // Moins chères et échelle calculées sur les stations à l'écran, hors de celles cachées
+    // derrière le panneau.
+    const panel = panelRect(m);
     const visible: number[] = [];
     for (let k = 0; k < indices.length; k++) {
       const i = indices[k]!;
-      if (b.contains([t.lon[i]!, t.lat[i]!])) visible.push(i);
+      const lngLat: [number, number] = [t.lon[i]!, t.lat[i]!];
+      if (b.contains(lngLat) && !(panel && hiddenBy(m.project(lngLat), panel))) visible.push(i);
     }
     const stats = priceStats(t, fuelIndex, visible) ?? priceStats(t, fuelIndex, indices);
     const lo = stats?.lo ?? 0;
@@ -105,7 +118,7 @@ export function MapView(props: MapProps) {
     // Moins chères de la vue (sans repli sur toute la sélection : elles doivent être à l'écran).
     (m.getSource(BEST_SOURCE) as GeoJSONSource).setData({
       type: 'FeatureCollection',
-      features: cheapest(t, fuelIndex, visible).map(({ i, star }) => ({
+      features: cheapest(t, fuelIndex, visible, 3, 5, lo + (hi - lo) * GREEN_SHARE).map(({ i, star }) => ({
         type: 'Feature',
         properties: { i, star: star ? 1 : 0 },
         geometry: { type: 'Point', coordinates: [t.lon[i]!, t.lat[i]!] },
@@ -186,6 +199,13 @@ export function MapView(props: MapProps) {
       img.src = url;
     });
     m.on('moveend', recolor);
+    // Panneau ouvert, replié ou redimensionné : la partie visible de la carte change.
+    const panel = document.querySelector('.panel');
+    if (panel) {
+      const ro = new ResizeObserver(() => recolor());
+      ro.observe(panel);
+      m.once('remove', () => ro.disconnect());
+    }
 
     m.on('click', 'clusters', async (e) => {
       const f = e.features?.[0];

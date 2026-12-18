@@ -141,9 +141,43 @@ input {
   margin: 16px 0 6px;
 }
 
-.sheet-handle,
-.sheet-toggle {
+.sheet-handle {
   display: none;
+}
+
+/* Bouton déplier / replier le panneau (D47) : ordinateur et mobile. */
+.sheet-toggle {
+  display: block;
+  margin: 0 16px 10px;
+  padding: 9px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Ordinateur : le panneau se déplie vers le bas. */
+.sheet-toggle::after {
+  content: ' ▾';
+}
+
+.panel.expanded .sheet-toggle::after {
+  content: ' ▴';
+}
+
+/* Replié : résumé, fraîcheur sur une ligne, carburants et bouton « zone · marques ». */
+.panel:not(.expanded) .panel-body,
+.panel:not(.expanded) .freshness > p:not(:first-child) {
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .panel:not(.expanded) {
+    bottom: auto;
+  }
 }
 
 /* ------------------------------------------------------------------ tuiles */
@@ -816,29 +850,19 @@ input {
     padding-bottom: env(safe-area-inset-bottom);
   }
 
-  /* Fermée : résumé, fraîcheur sur une ligne, carburants et bouton « zone · marques ». */
-  .panel:not(.expanded) .panel-body,
-  .panel:not(.expanded) .freshness > p:not(:first-child) {
-    display: none;
-  }
-
   /* Ouverte : hauteur fixe dans la partie visible de l'écran, le corps défile. */
   .panel.expanded {
     height: 88vh;
     height: 88dvh;
   }
 
-  .sheet-toggle {
-    display: block;
-    margin: 0 16px 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--accent);
-    border-radius: 10px;
-    background: color-mix(in srgb, var(--accent) 10%, var(--surface));
-    color: var(--accent);
-    font-weight: 600;
-    font-size: 0.9rem;
-    cursor: pointer;
+  /* Mobile : la feuille se déplie vers le haut. */
+  .sheet-toggle::after {
+    content: ' ▴';
+  }
+
+  .panel.expanded .sheet-toggle::after {
+    content: ' ▾';
   }
 
   .sheet-handle {

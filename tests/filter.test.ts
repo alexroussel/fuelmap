@@ -156,6 +156,13 @@ describe('cheapest (mise en avant des moins chères, D46)', () => {
     expect(cheapest(t, 0, [0, 3], 1)).toEqual([{ i: 0, star: true }]);
     expect(cheapest(t, 0, [2, 4])).toEqual([]);
   });
+  it('anneaux réservés aux prix verts : au-dessus de maxPrice, seule l\'étoile reste', () => {
+    const t = decodeStations(file);
+    // Prix 2,050 / 2,100 / 2,300 : seuil 2,08 → la station à 2,100 et celle à 2,300 sont écartées.
+    expect(cheapest(t, 0, [0, 1, 3], 3, 5, 2.08)).toEqual([{ i: 1, star: true }]);
+    // La moins chère garde son étoile même au-dessus du seuil.
+    expect(cheapest(t, 0, [0, 1, 3], 3, 5, 2.0)).toEqual([{ i: 1, star: true }]);
+  });
   it('ex æquo au prix minimum : toutes étoilées, dans la limite de maxStars', () => {
     const tied = decodeStations({ ...file, price: [[2000, 2000, 0, 2000, 0], ...file.price.slice(1)] });
     expect(cheapest(tied, 0, [0, 1, 3], 1)).toEqual([

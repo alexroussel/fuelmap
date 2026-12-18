@@ -89,9 +89,10 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
         ))}
       </section>
 
-      {/* Mobile : bouton explicite pour déplier la feuille (pays, zone, marques sont dans le corps). */}
+      {/* Bouton pour déplier ou replier le panneau (pays, zone, marques sont dans le corps) ;
+          la flèche, qui dépend du sens d'ouverture (bas sur ordinateur, haut sur mobile), est en CSS. */}
       <button type="button" class="sheet-toggle" onClick={onToggleExpanded} aria-expanded={expanded}>
-        {expanded ? 'Réduire ▾' : `${sel.country === 'ES' ? 'Espagne' : 'France'} · zone · marques ▴`}
+        {expanded ? 'Réduire' : `${sel.country === 'ES' ? 'Espagne' : 'France'} · zone · marques`}
       </button>
 
       <div class="panel-body">

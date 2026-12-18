@@ -291,8 +291,25 @@ L'anneau coloré de 3 px autour du logo était trop discret pour comparer les pr
   visibles reçoivent un anneau vert ; celle(s) au prix minimum (ex æquo compris, 5 au plus)
   un badge « ★ Moins cher ». Calculé à chaque déplacement, sans repli sur toute la sélection,
   et seulement une fois les groupes éclatés (zoom > 8).
+- **« À l'écran » = visible et pas derrière le panneau** (`hiddenBy`, src/map/viewport.ts) :
+  chaque station de l'emprise est projetée à l'écran et écartée si elle tombe sous le panneau
+  (ouvert à gauche, replié en haut à gauche, feuille du bas sur mobile). Sert à l'échelle et
+  aux moins chères ; recalcul quand le panneau change de taille (ResizeObserver). Un rectangle
+  « libre » unique a été essayé puis abandonné : avec le panneau replié, il écartait des
+  stations bien visibles à droite du panneau, et l'étoile allait à une station plus chère.
+- **Anneaux réservés aux prix verts** : parmi les 3 moins chères, seules celles dans le quart
+  bas de l'échelle (`GREEN_SHARE`) ont l'anneau ; un anneau vert sur un prix rouge prêtait à
+  confusion. L'étoile reste toujours sur la moins chère.
 - Rejeté pour l'instant : halo flou par station (lisible en ensemble, mais se mélange quand
   les stations sont serrées).
+
+## D47 — Panneau repliable sur ordinateur
+
+Comme la feuille du bas sur mobile, le panneau peut se replier sur ordinateur : il ne garde
+que le résumé, la fraîcheur, les carburants et le bouton « France · zone · marques ». Même
+bouton sur les deux écrans, flèche selon le sens d'ouverture (CSS). Ouvert par défaut sur
+ordinateur ; le choix est gardé dans `localStorage` (`fuelmap:panel-folded`, simple préférence
+d'affichage, aucune donnée personnelle). L'état mobile reste séparé (fermé à chaque visite).
 
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

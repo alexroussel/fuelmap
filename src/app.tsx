@@ -55,7 +55,9 @@ export function App() {
   const [locate, setLocate] = useState<{ busy: boolean; error: string | null; accuracy: number | null }>({ busy: false, error: null, accuracy: null });
   const stopLocate = useRef<(() => void) | null>(null);
   useEffect(() => () => stopLocate.current?.(), []);
+  // Mobile : feuille du bas fermée par défaut. Ordinateur : panneau ouvert, repliable (D47).
   const [expanded, setExpanded] = useState(false);
+  const [folded, setFolded] = useState(() => readFolded());
   const [view, setView] = useState<'map' | 'list'>('map');
   const [focus, setFocus] = useState<{ i: number } | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
@@ -196,8 +198,8 @@ export function App() {
         stats={stats}
         shown={filtered.indices.length}
         locate={{ ...locate, run: runLocate }}
-        expanded={expanded}
-        onToggleExpanded={() => setExpanded((e) => !e)}
+        expanded={mobile ? expanded : !folded}
+        onToggleExpanded={() => (mobile ? setExpanded((e) => !e) : setFolded((f) => saveFolded(!f)))}
         view={view}
         onView={setView}
         onAbout={() => setAboutOpen(true)}
@@ -229,4 +231,24 @@ export function App() {
       <About open={aboutOpen} onClose={() => setAboutOpen(false)} meta={meta} />
     </div>
   );
+}
+
+/** Panneau replié sur ordinateur : préférence d'affichage gardée entre deux visites. */
+const FOLDED_KEY = 'fuelmap:panel-folded';
+
+function readFolded(): boolean {
+  try {
+    return localStorage.getItem(FOLDED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function saveFolded(folded: boolean): boolean {
+  try {
+    localStorage.setItem(FOLDED_KEY, folded ? '1' : '0');
+  } catch {
+    // Stockage indisponible (navigation privée) : le choix vaut pour la session.
+  }
+  return folded;
 }

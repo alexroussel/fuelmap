@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TILE_FUELS } from '../shared/fuels';
 import { SCHEMA_VERSION, type StationsFile, type ZonesFile } from '../shared/schema';
 import { decodeStations } from '../src/data';
-import { bounds, distanceKm, filterStations, percentile, priceStats, searchZones, zoneCandidates } from '../src/filter';
+import { bounds, cheapest, distanceKm, filterStations, percentile, priceStats, searchZones, zoneCandidates } from '../src/filter';
 import { DEFAULT_SELECTION, type Selection } from '../src/state';
 
 // 5 stations : 2 en Isère (Grenoble), 1 dans l'Ain, 1 à Paris, 1 en Isère sans gazole.
@@ -142,5 +142,30 @@ describe('autocomplétion', () => {
   });
   it('requête vide', () => {
     expect(searchZones(cities, '  ')).toEqual([]);
+  });
+});
+
+describe('cheapest (mise en avant des moins chères, D46)', () => {
+  it('les 3 moins chères, rupture et absence de prix exclues, étoile sur la moins chère', () => {
+    const t = decodeStations(file);
+    expect(cheapest(t, 0, [0, 1, 2, 3, 4])).toEqual([
+      { i: 1, star: true },
+      { i: 0, star: false },
+      { i: 3, star: false },
+    ]);
+    expect(cheapest(t, 0, [0, 3], 1)).toEqual([{ i: 0, star: true }]);
+    expect(cheapest(t, 0, [2, 4])).toEqual([]);
+  });
+  it('ex æquo au prix minimum : toutes étoilées, dans la limite de maxStars', () => {
+    const tied = decodeStations({ ...file, price: [[2000, 2000, 0, 2000, 0], ...file.price.slice(1)] });
+    expect(cheapest(tied, 0, [0, 1, 3], 1)).toEqual([
+      { i: 0, star: true },
+      { i: 1, star: true },
+      { i: 3, star: true },
+    ]);
+    expect(cheapest(tied, 0, [0, 1, 3], 1, 2)).toEqual([
+      { i: 0, star: true },
+      { i: 1, star: true },
+    ]);
   });
 });

@@ -1,14 +1,17 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
-import { BADGE_PREFIX } from './badges';
+import { BADGE_PREFIX, BEST_TAG, PRICE_PILL } from './badges';
 
 export const SOURCE = 'stations';
 export const NEAR_SOURCE = 'near';
+/** Stations les moins chères de la vue (mises en avant, D46). */
+export const BEST_SOURCE = 'best';
 
 /** Valeur de `p` pour une station en rupture : hors échelle, ignorée par le minimum des clusters. */
 export const RUPTURE_PRICE = 99;
 
 const GREEN = '#1a9850';
-const YELLOW = '#f2c12e';
+// Ambre plutôt que jaune vif : le prix est écrit en blanc sur cette couleur (D46).
+const YELLOW = '#e39a0f';
 const RED = '#d73027';
 export const GRAY = '#8a9099';
 
@@ -41,13 +44,16 @@ const priceText = (prop: string): ExpressionSpecification => [
   { locale: 'fr-FR', 'min-fraction-digits': 3, 'max-fraction-digits': 3 },
 ];
 
+/** Au-delà de ce zoom, les stations ne sont plus regroupées. */
+export const CLUSTER_MAX_ZOOM = 8;
+
 /** Zoom à partir duquel chaque marqueur montre l'enseigne et le prix (écrit dessous). */
 export const LABEL_ZOOM = 11.5;
 
 /** Rayon du marqueur détaillé : enseigne (disque de 20 px de rayon) entourée d'un anneau couleur prix. */
 const DETAIL_RADIUS = 23;
 
-export function stationLayers(dark = false): LayerSpecification[] {
+export function stationLayers(): LayerSpecification[] {
   return [
     {
       id: 'near-fill',
@@ -97,6 +103,20 @@ export function stationLayers(dark = false): LayerSpecification[] {
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.45)', 'text-halo-width': 1 },
     },
     {
+      // Anneau vert autour des 3 stations les moins chères de la vue (et des ex æquo).
+      id: 'best-ring',
+      type: 'circle',
+      source: BEST_SOURCE,
+      minzoom: CLUSTER_MAX_ZOOM + 1,
+      paint: {
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 9, 10, 11, 12, LABEL_ZOOM, DETAIL_RADIUS + 7],
+        'circle-color': GREEN,
+        'circle-opacity': 0.25,
+        'circle-stroke-width': 2.5,
+        'circle-stroke-color': GREEN,
+      },
+    },
+    {
       id: 'stations',
       type: 'circle',
       source: SOURCE,
@@ -126,8 +146,9 @@ export function stationLayers(dark = false): LayerSpecification[] {
       paint: { 'icon-opacity': ['case', ['==', ['get', 's'], 1], 0.55, 1] },
     },
     {
-      // Prix sous le marqueur. Quand les étiquettes se chevauchent, les moins chères passent
-      // en priorité (les autres réapparaissent en zoomant) ; le marqueur garde la couleur du prix.
+      // Prix sous le marqueur, en blanc dans une étiquette de la couleur du prix (D46). Quand
+      // les étiquettes se chevauchent, les moins chères passent en priorité (les autres
+      // réapparaissent en zoomant).
       id: 'station-label',
       type: 'symbol',
       source: SOURCE,
@@ -138,15 +159,35 @@ export function stationLayers(dark = false): LayerSpecification[] {
         'text-font': ['Noto Sans Bold'],
         'text-size': ['case', ['==', ['get', 'r'], 1], 11, 14],
         'text-anchor': 'top',
-        'text-offset': [0, 1.8],
+        'text-offset': [0, 2.05],
         'text-padding': 1,
+        'icon-image': PRICE_PILL,
+        'icon-text-fit': 'both',
+        'icon-text-fit-padding': [2, 7, 1, 7],
         'symbol-sort-key': ['get', 'p'],
       },
       paint: {
-        'text-color': ['case', ['==', ['get', 'r'], 1], GRAY, dark ? '#f4f6f8' : '#15191e'],
-        'text-halo-color': dark ? 'rgba(0,0,0,0.85)' : 'rgba(255,255,255,0.95)',
-        'text-halo-width': 2,
-        'text-opacity': ['case', ['==', ['get', 's'], 1], 0.6, 1],
+        'icon-color': stationColor(0, 1),
+        'icon-opacity': ['case', ['==', ['get', 's'], 1], 0.6, 1],
+        'text-color': '#ffffff',
+        'text-halo-color': 'rgba(0,0,0,0.25)',
+        'text-halo-width': 0.8,
+        'text-opacity': ['case', ['==', ['get', 's'], 1], 0.75, 1],
+      },
+    },
+    {
+      // « ★ Moins cher » au-dessus de la (ou des, à égalité) station la moins chère de la vue.
+      id: 'best-tag',
+      type: 'symbol',
+      source: BEST_SOURCE,
+      filter: ['==', ['get', 'star'], 1],
+      minzoom: CLUSTER_MAX_ZOOM + 1,
+      layout: {
+        'icon-image': BEST_TAG,
+        'icon-anchor': 'bottom',
+        'icon-offset': ['interpolate', ['linear'], ['zoom'], 9, ['literal', [0, -9]], 11, ['literal', [0, -11]], LABEL_ZOOM, ['literal', [0, -DETAIL_RADIUS - 4]]],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
       },
     },
     {

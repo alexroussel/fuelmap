@@ -145,3 +145,79 @@ export function drawBadge(brand: string, logo?: CanvasImageSource & { width: num
 }
 
 export const BADGE_PREFIX = 'brand-';
+
+/** Étiquette de prix : image SDF étirable, teintée par MapLibre selon le prix (D46). */
+export const PRICE_PILL = 'price-pill';
+
+/**
+ * Pilule arrondie en champ de distance signée (SDF) : MapLibre peut la teindre (`icon-color`)
+ * et l'étirer autour du texte (`icon-text-fit`). Encodage des glyphes MapLibre : bord à 0,75,
+ * 8 px de distance couverts de part et d'autre.
+ */
+export function pricePill(): {
+  image: { width: number; height: number; data: Uint8Array };
+  options: { pixelRatio: number; sdf: true; stretchX: [number, number][]; stretchY: [number, number][]; content: [number, number, number, number] };
+} {
+  const W = 48;
+  const H = 36;
+  const B = 4; // marge pour le dégradé de distance hors de la forme
+  const r = (H - 2 * B) / 2;
+  const data = new Uint8Array(W * H * 4);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      // Distance signée à un rectangle aux bouts arrondis (négative à l'intérieur).
+      const px = x + 0.5;
+      const py = y + 0.5;
+      const cx = Math.min(Math.max(px, B + r), W - B - r);
+      const d = Math.hypot(px - cx, py - H / 2) - r;
+      // 0,75 sur le bord, 0 à 8 px à l'extérieur (même pente que les glyphes).
+      const a = Math.round(Math.min(Math.max(255 * 0.75 * (1 - d / 8), 0), 255));
+      data[(y * W + x) * 4 + 3] = a;
+    }
+  }
+  return {
+    image: { width: W, height: H, data },
+    options: {
+      pixelRatio: PIXEL_RATIO,
+      sdf: true,
+      stretchX: [[B + r, W - B - r]],
+      stretchY: [[H / 2 - 1, H / 2 + 1]],
+      content: [B + 6, B + 3, W - B - 6, H - B - 3],
+    },
+  };
+}
+
+/** Badge « ★ Moins cher » posé au-dessus de la station la moins chère de la vue. */
+export const BEST_TAG = 'best-tag';
+
+export function drawBestTag(): ImageData {
+  const label = '★ Moins cher';
+  const font = `800 22px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const probe = document.createElement('canvas').getContext('2d')!;
+  probe.font = font;
+  const H = 40;
+  const W = Math.ceil(probe.measureText(label).width) + 28;
+  const tip = 8; // pointe vers la station
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H + tip;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#12813f';
+  ctx.strokeStyle = '#ffffff';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(1.5, 1.5, W - 3, H - 3, (H - 3) / 2);
+  ctx.moveTo(W / 2 - tip, H - 2);
+  ctx.lineTo(W / 2, H + tip - 2);
+  ctx.lineTo(W / 2 + tip, H - 2);
+  ctx.fill();
+  ctx.stroke();
+  // Recouvre le trait blanc entre la pilule et la pointe.
+  ctx.fillRect(W / 2 - tip + 2, H - 5, 2 * tip - 4, 4);
+  ctx.font = font;
+  ctx.fillStyle = '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, W / 2, H / 2 + 1);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
+}

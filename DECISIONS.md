@@ -279,5 +279,20 @@ Symptôme : la position semblait déduite de l'adresse IP. La demande était fai
 
 **Cadre légal** : les logos sont des marques de leurs propriétaires, affichés uniquement pour identifier l'enseigne (mention dans la fenêtre « Sources »).
 
+## D46 — Prix en étiquette colorée et mise en avant des moins chères
+
+L'anneau coloré de 3 px autour du logo était trop discret pour comparer les prix.
+
+- **Étiquette de prix** : le prix est écrit en blanc dans une pilule de la couleur de l'échelle
+  (vert → ambre → rouge, relative à la vue). La pilule est une image SDF étirée autour du
+  texte (`icon-text-fit`) et teintée par `icon-color` : une seule image pour toutes les couleurs.
+  Le jaune devient ambre (#e39a0f) pour que le blanc reste lisible.
+- **Moins chères de l'écran** (`cheapest`, src/filter.ts) : les 3 stations les moins chères
+  visibles reçoivent un anneau vert ; celle(s) au prix minimum (ex æquo compris, 5 au plus)
+  un badge « ★ Moins cher ». Calculé à chaque déplacement, sans repli sur toute la sélection,
+  et seulement une fois les groupes éclatés (zoom > 8).
+- Rejeté pour l'instant : halo flou par station (lisible en ensemble, mais se mélange quand
+  les stations sont serrées).
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

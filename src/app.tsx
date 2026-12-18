@@ -219,7 +219,11 @@ export function App() {
           <span>{euro(visible.lo)}</span>
           <i style={{ background: RAMP_CSS }} />
           <span>{euro(visible.hi)}</span>
-          <small>relatifs à la zone affichée · gris = rupture · atténué = prix &gt; 48 h</small>
+          <small>
+            relatifs à la zone affichée · ★ = moins cher à l'écran
+            <br />
+            gris = rupture · atténué = prix &gt; 48 h
+          </small>
         </div>
       )}
       <About open={aboutOpen} onClose={() => setAboutOpen(false)} meta={meta} />

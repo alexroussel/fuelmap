@@ -4,9 +4,9 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { render, type VNode } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { StationTable } from '../data';
-import { priceStats, type PriceStats } from '../filter';
-import { BADGE_PREFIX, PIXEL_RATIO, drawBadge, logoUrl } from './badges';
-import { NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
+import { cheapest, priceStats, type PriceStats } from '../filter';
+import { BADGE_PREFIX, BEST_TAG, PIXEL_RATIO, PRICE_PILL, drawBadge, drawBestTag, logoUrl, pricePill } from './badges';
+import { BEST_SOURCE, CLUSTER_MAX_ZOOM, NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
 
 // MapLibre 6 charge son worker depuis un fichier séparé : on laisse Vite l'émettre et on lui donne l'URL.
 setWorkerUrl(workerUrl);
@@ -101,6 +101,16 @@ export function MapView(props: MapProps) {
     const lo = stats?.lo ?? 0;
     const hi = stats?.hi ?? 1;
     m.setPaintProperty('stations', 'circle-color', stationColor(lo, hi));
+    m.setPaintProperty('station-label', 'icon-color', stationColor(lo, hi));
+    // Moins chères de la vue (sans repli sur toute la sélection : elles doivent être à l'écran).
+    (m.getSource(BEST_SOURCE) as GeoJSONSource).setData({
+      type: 'FeatureCollection',
+      features: cheapest(t, fuelIndex, visible).map(({ i, star }) => ({
+        type: 'Feature',
+        properties: { i, star: star ? 1 : 0 },
+        geometry: { type: 'Point', coordinates: [t.lon[i]!, t.lat[i]!] },
+      })),
+    });
     m.setPaintProperty('clusters', 'circle-color', clusterColor(lo, hi));
     latest.current.onVisibleStats(stats);
     latest.current.onView([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
@@ -129,15 +139,19 @@ export function MapView(props: MapProps) {
     const m = map.current!;
     if (m.getSource(SOURCE)) return;
     m.addSource(NEAR_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    m.addSource(BEST_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+    const pill = pricePill();
+    if (!m.hasImage(PRICE_PILL)) m.addImage(PRICE_PILL, pill.image, pill.options);
+    if (!m.hasImage(BEST_TAG)) m.addImage(BEST_TAG, drawBestTag(), { pixelRatio: PIXEL_RATIO });
     m.addSource(SOURCE, {
       type: 'geojson',
       data: { type: 'FeatureCollection', features: [] },
       cluster: true,
-      clusterMaxZoom: 8,
+      clusterMaxZoom: CLUSTER_MAX_ZOOM,
       clusterRadius: 42,
       clusterProperties: { minP: ['min', ['get', 'p']] },
     });
-    for (const layer of stationLayers(latest.current.dark)) m.addLayer(layer as LayerSpecification);
+    for (const layer of stationLayers()) m.addLayer(layer as LayerSpecification);
     ready.current = true;
     pushData();
   };

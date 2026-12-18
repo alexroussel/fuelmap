@@ -417,6 +417,10 @@ input {
   font-variant-numeric: tabular-nums;
 }
 
+.legend span {
+  white-space: nowrap;
+}
+
 .legend i {
   height: 8px;
   border-radius: 4px;

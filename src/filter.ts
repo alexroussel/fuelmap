@@ -123,6 +123,34 @@ export function priceStats(t: StationTable, fi: number, indices: ArrayLike<numbe
   };
 }
 
+/**
+ * Stations à mettre en avant (D46) : les `n` moins chères parmi `indices` (ruptures et prix
+ * absents exclus), plus toutes les ex æquo du prix minimum. `star` marque celles au prix
+ * minimum, limitées à `maxStars` pour ne pas couvrir la carte d'étiquettes.
+ */
+export function cheapest(t: StationTable, fi: number, indices: ArrayLike<number>, n = 3, maxStars = 5): { i: number; star: boolean }[] {
+  const col = t.price[fi]!;
+  const bit = 1 << fi;
+  const valid: number[] = [];
+  for (let k = 0; k < indices.length; k++) {
+    const i = indices[k]!;
+    if (!Number.isNaN(col[i]!) && !(t.ruptTemp[i]! & bit)) valid.push(i);
+  }
+  if (!valid.length) return [];
+  valid.sort((a, b) => col[a]! - col[b]! || a - b);
+  const min = col[valid[0]!]!;
+  const out: { i: number; star: boolean }[] = [];
+  let stars = 0;
+  for (const i of valid) {
+    const atMin = col[i]! - min < 0.0005;
+    if (out.length >= n && !(atMin && stars < maxStars)) break;
+    const star = atMin && stars < maxStars;
+    if (star) stars++;
+    out.push({ i, star });
+  }
+  return out;
+}
+
 /** Emprise [ouest, sud, est, nord] des stations, null si vide. */
 export function bounds(t: StationTable, indices: ArrayLike<number>): [number, number, number, number] | null {
   if (!indices.length) return null;

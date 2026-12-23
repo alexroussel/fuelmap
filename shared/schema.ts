@@ -21,6 +21,10 @@ export const paths = {
     if (!isSafeZone(zone)) throw new Error(`code de zone invalide : ${JSON.stringify(zone)}`);
     return `data/${c.toLowerCase()}/d/${zone}.json`;
   },
+  history: (c: CountryCode, zone: string) => {
+    if (!isSafeZone(zone)) throw new Error(`code de zone invalide : ${JSON.stringify(zone)}`);
+    return `data/${c.toLowerCase()}/h/${zone}.json`;
+  },
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -135,4 +139,27 @@ export interface DetailsFile {
   country: CountryCode;
   zone: string;
   items: Record<string, StationDetail>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// {fr,es}/h/{zone}.json : historique des prix sur un an (history.yml, D48).
+
+/** Durée d'historique publiée. */
+export const HISTORY_DAYS = 365;
+
+export interface HistoryFile {
+  schema: number;
+  country: CountryCode;
+  zone: string;
+  /** Premier et dernier jours couverts, en jours depuis l'epoch (calendrier local du pays). */
+  from: number;
+  to: number;
+  /** Ordre des carburants : les clés des séries y font référence. */
+  fuels: FuelCode[];
+  /**
+   * id de station -> index de carburant -> points de changement à plat [j, p, dj, dp, dj, dp…] :
+   * jour depuis `from` et prix en millièmes d'euro pour le premier, puis écarts avec le précédent.
+   * Un prix vaut jusqu'au point suivant ; plusieurs changements le même jour : le dernier compte.
+   */
+  items: Record<string, Record<string, number[]>>;
 }

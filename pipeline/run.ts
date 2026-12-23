@@ -1,6 +1,9 @@
-import { SCHEMA_VERSION, paths, type CountryCode, type Meta } from '../shared/schema';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { SCHEMA_VERSION, paths, type CountryCode, type Meta, type StationsFile } from '../shared/schema';
 import { buildSpain } from './es';
 import { buildFrance } from './fr';
+import { publishHistory } from './history/store';
 import { errMsg } from './lib/http';
 import { log } from './lib/log';
 import { Previous } from './lib/previous';
@@ -30,6 +33,9 @@ export async function run(opts: RunOptions): Promise<boolean> {
           ? await buildFrance({ outDir: opts.outDir, previous, fast: opts.fast, generatedAt })
           : await buildSpain({ outDir: opts.outDir, previous, generatedAt });
       if (m) meta.countries[c] = m;
+      // Les fichiers du pays viennent d'être réécrits : on y remet l'historique, construit à part (D48).
+      const zones = (JSON.parse(await readFile(join(opts.outDir, paths.stations(c)), 'utf8')) as StationsFile).zones;
+      await publishHistory(c, opts.outDir, zones, siteUrl);
     } catch (e) {
       log.error(`${c} : erreur inattendue : ${errMsg(e)}`);
       if (e instanceof Error && e.stack) console.error(e.stack);

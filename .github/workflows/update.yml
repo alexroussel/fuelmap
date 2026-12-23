@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'tools/explore/**', '.github/workflows/keepalive.yml']
+    paths-ignore: ['**.md', 'docs/**', 'tools/explore/**', '.github/workflows/keepalive.yml', '.github/workflows/history.yml']
 
 permissions:
   contents: read
@@ -55,6 +55,14 @@ jobs:
           path: .cache
           key: carbu-sources-${{ github.run_id }}
           restore-keys: carbu-sources-
+
+      # Construit chaque nuit par history.yml ; recopié dans le site par `npm run data`.
+      - name: Restaurer l'historique des prix
+        uses: actions/cache/restore@v6
+        with:
+          path: .history
+          key: carbu-history-${{ github.run_id }}
+          restore-keys: carbu-history-
 
       - name: Générer les données
         # En cas de panne de toutes les sources, le pipeline republie la version en ligne (SITE_URL) ;

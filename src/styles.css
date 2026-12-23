@@ -670,6 +670,90 @@ input {
   font-size: 0.8rem;
 }
 
+/* Historique des prix (D48) */
+.history-periods {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.history-periods button {
+  flex: 1;
+  padding: 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.history-periods button.active {
+  border-color: var(--accent);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.history-readout {
+  margin: 6px 0 2px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.history svg {
+  display: block;
+  width: 100%;
+  touch-action: pan-y; /* glisser horizontalement lit la courbe, verticalement fait défiler */
+  cursor: crosshair;
+}
+
+.history svg text {
+  fill: var(--muted);
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.history svg .grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.history svg .line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.history svg .cross {
+  stroke: var(--muted);
+  stroke-width: 1;
+}
+
+.history svg circle {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.history-stats {
+  display: flex;
+  justify-content: space-between;
+  margin: 4px 0 0;
+  font-size: 0.75rem;
+}
+
+.history-stats dt {
+  color: var(--muted);
+}
+
+.history-stats dd {
+  margin: 0;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
 .hours {
   list-style: none;
   margin: 4px 0 0;
@@ -897,6 +981,19 @@ input {
   }
 
   .panel-head h1 {
+    display: none;
+  }
+
+  /* Popup entre le haut de l'écran et la feuille fermée ; au-delà, elle défile. */
+  .station-popup {
+    max-height: calc(100vh - 270px);
+    max-height: calc(100dvh - 270px);
+    overflow-y: auto;
+    scrollbar-width: none; /* comme les barres superposées des téléphones : ne rogne pas le contenu */
+  }
+
+  /* Popup ouverte : la légende et le zoom couvriraient son titre et sa croix. */
+  .app:has(.maplibregl-popup) :is(.legend, .maplibregl-ctrl-top-right) {
     display: none;
   }
 

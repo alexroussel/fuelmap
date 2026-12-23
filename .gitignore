@@ -4,6 +4,8 @@ dist/
 public/data/
 # Cache local des sources lentes (référentiel marques, Overpass, API Géo)
 .cache/
+# Historique des prix (npm run history ; en CI, cache Actions)
+.history/
 *.log
 # Configuration locale de l'éditeur / des outils
 .claude/

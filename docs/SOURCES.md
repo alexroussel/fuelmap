@@ -82,7 +82,8 @@ Enseignes du groupe à inclure, en plus de celles demandées : **Total Contact**
 
 ## 3. Espagne — API REST du ministère (MITECO / minetur)
 
-- `https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/` avec `Accept: application/json`.
+- ⚠️ Adresse d'origine `sedeaplicaciones.minetur.gob.es` hors service depuis le 02/12/2026, remplacée par (D49) :
+- `https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/` avec `Accept: application/json`.
 - **11 458 stations**, **12,2 Mo, non compressé** (le serveur ignore `Accept-Encoding`), 6 s. IIS.
 - **CORS : `Access-Control-Allow-Origin: *`.** Le filtre par province (`…/EstacionesTerrestres/FiltroProvincia/28`, Madrid) pèse 0,94 Mo en 0,65 s, ce qui rend possible un rafraîchissement en direct.
 - Enveloppe : `{Fecha: "03/11/2026 21:20:45", ListaEESSPrecio: [...], Nota, ResultadoConsulta}`. ⚠️ `Fecha` est **l'heure de la requête** (heure locale de Madrid), pas un horodatage des prix.
@@ -110,7 +111,7 @@ Couverture estimée en marques connues : **≈ 65 %** (le reste est réellement 
 
 - Actions : minutes illimitées pour un dépôt public. Cron minimum 5 min. Les déclenchements sont souvent **retardés (5 à 30 min) ou sautés** aux heures pleines.
 - **Désactivation des workflows planifiés après 60 jours sans activité** sur un dépôt public (doc GitHub). Ce qui compte comme « activité » n'est pas documenté précisément, d'où une parade double (voir DECISIONS.md).
-- Pages : site ≤ 1 Go, bande passante « soft » 100 Go/mois. Notre site complet est estimé à 30–60 Mo, historique compris.
+- Pages : site ≤ 1 Go, bande passante « soft » 100 Go/mois. Notre site complet fait environ 25 Mo, historique compris (davantage quand l'année espagnole sera complète).
 - Aucune limite bloquante identifiée, donc **pas besoin de Cloudflare**.
 
 ## 6. Synthèse fiabilité

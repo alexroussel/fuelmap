@@ -49,7 +49,7 @@ export function About({ open, onClose, meta }: Props) {
         <li>
           <b>Prix des carburants en Espagne</b> : Gouvernement d'Espagne (Ministerio para la Transición Ecológica y el Reto
           Demográfico / Ministerio de Industria), service{' '}
-          <a href="https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help" target="_blank" rel="noopener noreferrer">
+          <a href="https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/help" target="_blank" rel="noopener noreferrer">
             Precios Carburantes
           </a>
           , données publiques réutilisables avec mention de la source. Enseigne : champ « Rótulo » du flux. L'heure de chaque prix

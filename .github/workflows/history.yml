@@ -1,0 +1,59 @@
+# Construit l'historique des prix sur un an (DECISIONS.md D48), une fois par nuit.
+# Rien n'est commité : le résultat va dans le cache Actions, puis update.yml le publie avec le site.
+name: Historique des prix
+
+on:
+  schedule:
+    # Le fichier annuel français est régénéré vers 23:45 UTC.
+    - cron: '41 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: read
+  actions: write # lancer update.yml à la fin
+
+concurrency:
+  group: history
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Restaurer l'historique de la veille
+        uses: actions/cache/restore@v6
+        with:
+          path: .history
+          key: carbu-history-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: carbu-history-
+
+      - name: Construire l'historique
+        # SITE_URL : liste des stations publiées, et reprise de l'historique en ligne si le cache est perdu.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SITE_URL=$(gh api "repos/${{ github.repository }}/pages" -q .html_url)
+          export SITE_URL
+          npm run history
+
+      - name: Enregistrer l'historique
+        uses: actions/cache/save@v6
+        with:
+          path: .history
+          key: carbu-history-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Publier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update.yml --ref "${{ github.ref_name }}"

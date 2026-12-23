@@ -76,6 +76,7 @@ Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (And
 | Workflow | Quand | Rôle |
 |---|---|---|
 | `update.yml` « Mise à jour des prix » | toutes les 20 min (minutes 07, 27, 47), à chaque push sur `main`, ou à la main | tests (sauf runs planifiés), `npm run data`, décision de déploiement, build, déploiement Pages |
+| `history.yml` « Historique des prix » | chaque nuit vers 03:41 UTC, ou à la main | reconstruit un an d'historique (France) et complète l'Espagne de 30 jours par nuit, puis lance `update.yml` |
 | `keepalive.yml` « Maintien des tâches planifiées » | chaque lundi | empêche GitHub de désactiver les workflows planifiés après 60 jours sans activité |
 
 À chaque run planifié :
@@ -89,8 +90,16 @@ Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (And
 
 - **Crons en retard** : les crons GitHub sont souvent retardés de 5 à 30 min, parfois sautés aux heures chargées. Le bouton « Rafraîchir en direct » de l'application complète pour la zone affichée (France), et le bandeau signale toute donnée de plus d'1 h.
 - **Inactivité** : GitHub désactive les workflows planifiés d'un dépôt public après 60 jours sans activité. `keepalive.yml` les réactive chaque semaine et, si `main` n'a pas bougé depuis 45 jours, pousse un commit vide sur une branche à part `keepalive`. Si malgré tout le site cesse de se mettre à jour : **Actions → Mise à jour des prix → Enable workflow**.
-- **Bande passante** : GitHub Pages applique une limite « souple » de 100 Go/mois et un site de 1 Go maximum. Le site entier fait environ 5 Mo et une visite environ 1 Mo.
+- **Bande passante** : GitHub Pages applique une limite « souple » de 100 Go/mois et un site de 1 Go maximum. Le site entier fait environ 25 Mo avec l'historique et une visite environ 1 Mo ; l'historique d'un département (10 à 110 Ko) n'est chargé qu'à l'ouverture d'une courbe.
 - **Fond de carte** : il dépend du service gratuit OpenFreeMap.
+
+### Historique en local
+
+```bash
+npm run history -- --country fr
+```
+
+construit l'historique français (environ 10 s, 70 Mo téléchargés) après un premier `npm run data`. Sans `--country`, 30 jours espagnols sont aussi ajoutés (environ 2 min).
 
 ### Tester les replis
 
@@ -117,5 +126,5 @@ simule la panne du flux principal (`ods,xml` : panne totale, republication de la
 - Prix des carburants en France : Ministère de l'Économie (DGCCRF), Licence Ouverte Etalab 2.0.
 - Enseignes : référentiel data.gouv « enrichi par OpenStreetMap » et OpenStreetMap, © contributeurs OpenStreetMap, ODbL.
 - Découpage administratif : API Géo (geo.api.gouv.fr), Licence Ouverte.
-- Prix des carburants en Espagne : Ministerio para la Transición Ecológica / Ministerio de Industria (API REST « Precios Carburantes », sedeaplicaciones.minetur.gob.es), données publiques réutilisables avec mention de la source.
+- Prix des carburants en Espagne : Ministerio para la Transición Ecológica / Ministerio de Industria (API REST « Precios Carburantes », energia.serviciosmin.gob.es), données publiques réutilisables avec mention de la source.
 - Fond de carte : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap.

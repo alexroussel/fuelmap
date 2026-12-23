@@ -7,6 +7,7 @@ import { fromEpochMinutes } from '../../shared/time';
 import type { StationTable } from '../data';
 import { loadDetails } from '../details';
 import { ago, euro } from '../format';
+import { PriceHistory } from './PriceHistory';
 import { DAY_NAMES, formatDay, openState, parisClock } from '../hours';
 
 export const STALE_MS = 48 * 3600e3;
@@ -125,6 +126,15 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
           </tbody>
         </table>
       ) : null}
+
+      <PriceHistory
+        key={`${t.country}/${id}`}
+        country={t.country}
+        zone={zone}
+        id={id}
+        fuel={fuel}
+        price={t.ruptTemp[i]! & (1 << t.fuels.indexOf(fuel)) ? NaN : t.price[t.fuels.indexOf(fuel)]![i]!}
+      />
 
       {detail?.hours && (
         <details class="more">

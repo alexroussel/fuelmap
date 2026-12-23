@@ -6,7 +6,7 @@ import { useEffect, useRef } from 'preact/hooks';
 import type { StationTable } from '../data';
 import { GREEN_SHARE, cheapest, priceStats, type PriceStats } from '../filter';
 import { BADGE_PREFIX, BEST_TAG, PIXEL_RATIO, PRICE_PILL, drawBadge, drawBestTag, logoUrl, pricePill } from './badges';
-import { hiddenBy, type Rect } from './viewport';
+import { hiddenBy, panToShow, type Rect } from './viewport';
 import { BEST_SOURCE, CLUSTER_MAX_ZOOM, NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
 
 // MapLibre 6 charge son worker depuis un fichier séparé : on laisse Vite l'émettre et on lui donne l'URL.
@@ -63,9 +63,9 @@ function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.Fe
   return { type: 'FeatureCollection', features };
 }
 
-/** Rectangle du panneau dans le repère de la carte, ou null (absent ou vide). */
-function panelRect(m: MlMap): Rect | null {
-  const el = document.querySelector('.panel')?.getBoundingClientRect();
+/** Rectangle d'un élément dans le repère de la carte, ou null (absent ou vide). */
+function rectIn(m: MlMap, node: Element | null | undefined): Rect | null {
+  const el = node?.getBoundingClientRect();
   if (!el || el.width === 0 || el.height === 0) return null;
   const c = m.getContainer().getBoundingClientRect();
   return { left: el.left - c.left, top: el.top - c.top, right: el.right - c.left, bottom: el.bottom - c.top };
@@ -91,7 +91,20 @@ export function MapView(props: MapProps) {
       .setLngLat([t.lon[i]!, t.lat[i]!])
       .setDOMContent(el)
       .addTo(m);
+    // La popup grandit quand on déplie une section : la carte se décale pour la garder visible.
+    const show = () => {
+      const box = rectIn(m, p.getElement());
+      if (!box || !p.isOpen()) return;
+      if (m.isMoving()) return void m.once('moveend', show);
+      const { clientWidth: width, clientHeight: height } = m.getContainer();
+      const [dx, dy] = panToShow(box, { width, height }, rectIn(m, document.querySelector('.panel')));
+      if (dx || dy) m.panBy([dx, dy], { duration: 250 });
+    };
+    const ro = new ResizeObserver(show);
+    ro.observe(el);
     p.on('close', () => {
+      ro.disconnect();
+      m.off('moveend', show);
       render(null, el);
       if (popup.current?.popup === p) popup.current = null;
     });
@@ -106,7 +119,7 @@ export function MapView(props: MapProps) {
     const b = m.getBounds();
     // Moins chères et échelle calculées sur les stations à l'écran, hors de celles cachées
     // derrière le panneau.
-    const panel = panelRect(m);
+    const panel = rectIn(m, document.querySelector('.panel'));
     const visible: number[] = [];
     for (let k = 0; k < indices.length; k++) {
       const i = indices[k]!;

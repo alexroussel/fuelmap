@@ -9,7 +9,8 @@ import { validateStations } from '../validate';
 import { parseEsResponse, type EsResponse } from './parse';
 import { ES_PROVINCES, ES_REGIONS } from './zones';
 
-export const ES_URL = 'https://sedeaplicaciones.minetur.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/EstacionesTerrestres/';
+export const ES_BASE_URL = 'https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/';
+export const ES_URL = `${ES_BASE_URL}EstacionesTerrestres/`;
 const MIN_STATIONS_ES = 9000;
 const forcedFailure = (process.env.CARBU_FORCE_FAIL ?? '').split(',').includes('es');
 

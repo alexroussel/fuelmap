@@ -30,7 +30,7 @@ Le XML instantané ne contient plus de ruptures. En mode secours, les ruptures v
 - `data/{fr,es}/d/{dep|prov}.json` : le détail (nom propre, adresse, horaires, dates de rupture, carburants hors tuiles), chargé à l'ouverture d'une popup ou au zoom. **Mesuré : 96 fichiers, médiane 4,4 Ko gzip, maximum 11 Ko.**
 - `data/{fr,es}/zones.json` : régions, départements et communes ayant une station (5 591 en France), pour l'autocomplétion. **Mesuré : 96 Ko gzip.**
 - Le format est décrit et typé dans `shared/schema.ts`, partagé par le pipeline et le front.
-- `data/{fr,es}/h/{dep|prov}.json` (V2) : historique en points de changement, encodage delta.
+- `data/{fr,es}/h/{dep|prov}.json` : historique en points de changement, encodage delta (D48).
 
 ## D8 — Ne jamais publier de données vides ou cassées
 Chaque source passe une validation : schéma, au moins 80 % du nombre de stations précédent, au moins 70 % des stations avec un prix.
@@ -44,7 +44,7 @@ Secours : le site en ligne.
 ## D10 — Planification
 - `update.yml` : cron `7,27,47 * * * *`, sur des minutes décalées pour éviter les pics de début d'heure. Également lancé à chaque push sur `main` et à la demande. `concurrency: pages`, sans annulation en cours.
 - **Pas de workflow « marques » séparé** (changement par rapport au plan initial) : le référentiel, Overpass et l'API Géo sont rafraîchis par le run normal dès que leur copie en cache dépasse 7 ou 30 jours. C'est un workflow de moins à maintenir.
-- `history.yml` (V2, historique) : quotidien vers 03:40 UTC, le flux annuel étant régénéré vers 23:40 UTC. Rattrapage espagnol progressif : 30 jours par nuit.
+- `history.yml` (historique, D48) : quotidien vers 03:40 UTC, le flux annuel étant régénéré vers 23:40 UTC. Rattrapage espagnol progressif : 30 jours par nuit.
 
 ## D11 — Parade contre la désactivation après 60 jours d'inactivité
 GitHub ne documente pas précisément ce qui compte comme « activité ». D'où une double parade :
@@ -310,6 +310,33 @@ que le résumé, la fraîcheur, les carburants et le bouton « France · zone ·
 bouton sur les deux écrans, flèche selon le sens d'ouverture (CSS). Ouvert par défaut sur
 ordinateur ; le choix est gardé dans `localStorage` (`fuelmap:panel-folded`, simple préférence
 d'affichage, aucune donnée personnelle). L'état mobile reste séparé (fermé à chaque visite).
+
+## D48 — Historique des prix sur un an
+
+Section « Historique des prix » dans la popup d'une station : courbe du carburant choisi sur
+30 jours, 3 mois ou 1 an, minimum, moyenne (pondérée par la durée de chaque prix), maximum, et
+écart du prix actuel à la moyenne. Le fichier du département n'est chargé qu'à l'ouverture.
+
+- **France** : reconstruit entièrement chaque nuit depuis les fichiers annuels officiels
+  (2 × 35 Mo, environ 10 s), donc aucun état à conserver. Le XML est lu au fil de l'eau (≈ 400 Mo
+  décompressés). Dernier prix de chaque jour, en points de changement. **Mesuré : 96 fichiers,
+  14 Mo bruts, 10 à 111 Ko gzip.** Contrôle : aucun écart inexpliqué avec les prix courants.
+- **Espagne** : un fichier de 12 Mo par jour d'historique, sans fichier annuel. 30 jours par nuit
+  (3 téléchargements à la fois), d'abord jusqu'à hier puis vers le passé : un an est couvert en
+  deux semaines environ. Au premier échec la nuit s'arrête, la période reste d'un seul tenant.
+- **Circulation** : `history.yml` écrit `.history/` (même arborescence que le site) dans le cache
+  Actions, puis lance `update.yml`, qui le restaure et le recopie dans le site à chaque run. Cache
+  perdu : reprise depuis le site en ligne.
+- **Limites** : l'historique s'arrête la veille, le prix courant donne le point du jour. Les
+  ruptures ne sont pas représentées : le dernier prix connu est prolongé.
+- La carte se décale pour garder visible une popup qui grandit (`panToShow`) ; sur mobile, la
+  popup défile et masque la légende et le zoom.
+
+## D49 — Nouvelle adresse du service espagnol
+
+`sedeaplicaciones.minetur.gob.es` répond 503 en continu depuis le 2 décembre 2026 : les prix
+espagnols étaient figés à cette date. Le même service (mêmes chemins, même format, historique
+compris) répond sur `energia.serviciosmin.gob.es`, utilisé désormais.
 
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

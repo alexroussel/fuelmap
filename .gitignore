@@ -6,6 +6,8 @@ public/data/
 .cache/
 # Historique des prix (npm run history ; en CI, cache Actions)
 .history/
+# Alertes de prix : lieux surveillés et sujet ntfy (envoyés dans le secret GitHub ALERTES)
+alertes.txt
 *.log
 # Configuration locale de l'éditeur / des outils
 .claude/

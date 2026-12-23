@@ -13,4 +13,4 @@ Chaque phase se termine par quelque chose qui tourne (`npm run dev` / `npm test`
 | 4 | PWA | manifest, service worker (app en cache, données network-first, hors-ligne), mode sombre, mentions/licences |
 | 5 | GitHub Actions + Pages | `update.yml` / `brands.yml` / keepalive, cache, last-known-good, déploiement conditionnel. README pas à pas |
 | 6 | Espagne | pipeline ES (retries, validation), mapping carburants (tests), zones CCAA/Provincia/Municipio, libellés adaptés |
-| 7+ | V2, une par une | ~~favoris~~ (essayé puis abandonné : pas utile) → ~~calculateur~~ (fait, D52) → ~~filtres avancés~~ (fait, D53) → ~~historique (`history.yml`)~~ (fait, D48) → ~~rentabilité du détour~~ (fait, D55 et D56) → ~~statistiques/choroplèthe~~ (fait, D54) → alertes ntfy → trajet |
+| 7+ | V2, une par une | ~~favoris~~ (essayé puis abandonné : pas utile) → ~~calculateur~~ (fait, D52) → ~~filtres avancés~~ (fait, D53) → ~~historique (`history.yml`)~~ (fait, D48) → ~~rentabilité du détour~~ (fait, D55 et D56) → ~~statistiques/choroplèthe~~ (fait, D54) → ~~alertes ntfy~~ (fait, D57) → trajet |

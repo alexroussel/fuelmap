@@ -15,6 +15,7 @@
     "data": "tsx pipeline/index.ts",
     "history": "tsx pipeline/history/index.ts",
     "history:es": "tsx pipeline/history/index.ts --country es --upload",
+    "alertes": "tsx pipeline/alerts/index.ts",
     "test": "vitest run",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit"

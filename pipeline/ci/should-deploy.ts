@@ -43,7 +43,7 @@ async function main() {
       /* site injoignable : on déploie */
     }
   }
-  const d = deployDecision(process.env.GITHUB_EVENT_NAME ?? 'manual', fresh, live);
+  const d = deployDecision(process.env.DEPLOY_EVENT ?? process.env.GITHUB_EVENT_NAME ?? 'manual', fresh, live);
   console.log(`déploiement : ${d.deploy ? 'oui' : 'non'} (${d.reason})`);
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `deploy=${d.deploy}\nreason=${d.reason}\n`);
 }

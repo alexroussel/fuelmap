@@ -71,12 +71,27 @@ Au bout de 2 à 3 minutes, le site est en ligne sur `https://MON-COMPTE.github.i
 
 Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (Android) ou Partager → « Sur l'écran d'accueil » (iPhone).
 
+### 4. Mises à jour toutes les 20 minutes
+
+Avec `gh` connecté, créez la pause de 20 minutes, puis lancez la chaîne :
+
+```bash
+gh api -X PUT "repos/{owner}/{repo}/environments/pause" -F wait_timer=20
+```
+
+```bash
+gh workflow run relance.yml
+```
+
+Pour l'arrêter : **Actions → Relance des mises à jour → Disable workflow**.
+
 ## Fonctionnement du rafraîchissement
 
 | Workflow | Quand | Rôle |
 |---|---|---|
 | `update.yml` « Mise à jour des prix » | toutes les 20 min (minutes 07, 27, 47), à chaque push sur `main`, ou à la main | tests (sauf runs planifiés), `npm run data`, décision de déploiement, build, déploiement Pages |
 | `history.yml` « Historique des prix » | chaque nuit vers 03:41 UTC, ou à la main | reconstruit un an d'historique (France) et complète l'Espagne de 30 jours par nuit, puis lance `update.yml` |
+| `relance.yml` « Relance des mises à jour » | se relance après 20 min de pause | lance `update.yml` : le cron de GitHub ne passe en pratique que toutes les 7 h environ |
 | `keepalive.yml` « Maintien des tâches planifiées » | chaque lundi | empêche GitHub de désactiver les workflows planifiés après 60 jours sans activité |
 
 À chaque run planifié :
@@ -86,9 +101,40 @@ Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (And
 3. **Décision** : le site n'est redéployé que si les données ont changé, ou au moins toutes les 3 h.
 4. **Échec complet** : si rien n'est publiable, le run échoue et le site garde son dernier déploiement. GitHub vous envoie un e-mail en cas d'échec.
 
+## Alertes de baisse de prix (ntfy)
+
+Recevez une notification quand un carburant passe sous votre prix autour d'une commune. Gratuit, sans compte. France seulement.
+
+1. Créez le fichier `alertes.txt` (il reste sur votre PC, avec un sujet secret tiré au hasard) :
+
+```bash
+npm run alertes
+```
+
+2. Ajoutez une ligne par alerte dans `alertes.txt`, par exemple `gazole 1,75 Toulouse (31) 10 km`, puis relancez la commande : elle affiche le meilleur prix actuel de chaque alerte et le sujet à suivre.
+3. Sur le téléphone, installez **ntfy** (App Store ou Google Play), touchez **+**, recopiez le sujet, laissez le serveur `ntfy.sh`, puis autorisez les notifications.
+4. Vérifiez la réception :
+
+```bash
+npm run alertes -- --envoyer
+```
+
+5. Activez les alertes (envoie le fichier dans le secret `ALERTES` du dépôt, avec `gh` connecté) :
+
+```bash
+npm run alertes -- --publier
+```
+
+Pour essayer depuis GitHub : **Actions → Mise à jour des prix → Run workflow**, case « Envoyer un message d'essai ». Pour modifier : changez `alertes.txt`, puis refaites l'étape 5. Pour arrêter : `gh secret delete ALERTES`.
+
+- **Quand** : le meilleur prix du rayon passe sous le seuil, ou baisse encore d'au moins un centime. S'il est déjà sous le seuil à l'activation, pas d'alerte avant la prochaine baisse.
+- **Délai** : les prix ne sont comparés qu'à chaque mise à jour, soit toutes les 20 à 25 min tant que `relance.yml` tourne.
+- **Confidentialité** : le sujet fait office de mot de passe. Les messages, qui citent la commune, passent par ntfy.sh.
+- **Messages perdus** : ntfy.sh limite les envois par adresse IP et GitHub partage les siennes. Si cela arrive, créez un compte ntfy gratuit et ajoutez `jeton = tk_…` dans `alertes.txt`.
+
 ### Limites connues
 
-- **Crons en retard** : les crons GitHub sont souvent retardés de 5 à 30 min, parfois sautés aux heures chargées. Le bouton « Rafraîchir en direct » de l'application complète pour la zone affichée, et le bandeau signale toute donnée de plus d'1 h.
+- **Crons en retard** : les crons GitHub sont souvent retardés ou sautés : une mise à jour toutes les 7 h environ, de 3 à 26 h (mesuré en novembre et décembre 2026) au lieu de 20 min. `relance.yml` y remédie ; le cron reste en secours. Le bouton « Rafraîchir en direct » de l'application complète pour la zone affichée, et le bandeau signale toute donnée de plus d'1 h.
 - **Espagne** : le ministère espagnol n'accepte pas les connexions de GitHub. L'application lit donc les prix espagnols directement depuis le navigateur (environ 4 Mo par carburant, valables 30 min).
 - **Inactivité** : GitHub désactive les workflows planifiés d'un dépôt public après 60 jours sans activité. `keepalive.yml` les réactive chaque semaine et, si `main` n'a pas bougé depuis 45 jours, pousse un commit vide sur une branche à part `keepalive`. Si malgré tout le site cesse de se mettre à jour : **Actions → Mise à jour des prix → Enable workflow**.
 - **Bande passante** : GitHub Pages applique une limite « souple » de 100 Go/mois et un site de 1 Go maximum. Le site entier fait environ 25 Mo avec l'historique et une visite environ 1 Mo ; l'historique d'un département (10 à 110 Ko) n'est chargé qu'à l'ouverture d'une courbe.

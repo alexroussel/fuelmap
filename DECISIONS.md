@@ -444,6 +444,8 @@ serveur OSRM de FOSSGIS (gratuit, sans clé, France et Espagne, toutes les stati
 
 - **Seulement au clic** : le service reçoit la position et journalise les demandes. Le bouton le dit,
   la position est arrondie à 3 décimales (environ 100 m), rien n'est gardé en cache ni enregistré.
+  Les stations demandées sont choisies autour du point arrondi et triées par identifiant : leur
+  liste ou leur ordre révéleraient sinon la position exacte.
 - **99 stations au plus** par demande ; au-delà, les 40 plus proches et les 59 moins chères. Une
   station sans trajet connu garde son estimation (« ≈ ») et ne peut pas être « la plus rentable ».
 - **Réutilisé** tant qu'on reste à moins de 200 m et que toutes les stations sont connues ; sinon
@@ -453,6 +455,37 @@ serveur OSRM de FOSSGIS (gratuit, sans clé, France et Espagne, toutes les stati
   0,36 € d'écart au plus à Toulouse. L'écart avec « la plus proche » peut en revanche beaucoup changer.
 - **Conditions de FOSSGIS** : une demande par seconde, usage modéré, mention d'OpenStreetMap et lien
   « corriger la carte » (faits) ; un e-mail de contact visible sur le site (**manquant** : publié sans, choix utilisateur du 23/12).
+
+## D57 — Alertes de prix par ntfy
+
+À chaque mise à jour, `pipeline/alerts` compare les prix encore en ligne et les nouveaux, puis envoie
+une notification ntfy.sh. Une alerte : un carburant, un prix maximal, une commune et un rayon (les
+favoris, prévus au départ, ont été abandonnés).
+
+- **Déclenchement** : le meilleur prix du rayon passe sous le seuil, ou y baisse encore d'au moins un
+  centime. Aucun état à conserver : le site en ligne sert de point de comparaison.
+- **Configuration dans le secret `ALERTES`**, et non dans un fichier du dépôt comme prévu : le dépôt est
+  public, le fichier montrerait les lieux surveillés et le sujet. `alertes.txt` reste sur le PC, ignoré
+  par Git ; `npm run alertes -- --publier` l'envoie. Les journaux, publics, ne citent que des numéros de ligne.
+- **Sujet** : aléatoire (96 bits), 16 caractères au moins. Qui le connaît lit et envoie des messages.
+- **Prix ignorés** : ruptures et prix de plus de 15 jours (un oubli masquerait les vraies baisses).
+- **France seulement** : GitHub n'accède pas au ministère espagnol (D51).
+- **Limite ntfy.sh** : 250 messages par jour et par adresse IP, or GitHub partage les siennes. 4 essais,
+  puis l'alerte est perdue ; un `jeton = tk_…` de compte ntfy gratuit donne un quota personnel.
+- **Délai réel** : le cron de 20 min n'est lancé par GitHub que toutes les 7 h (médiane sur 7 semaines, de 3 à 26 h) ; D58 y remédie.
+
+## D58 — Relance automatique des mises à jour
+
+Mesure sur 7 semaines : 7 h (médiane) entre deux passages du cron de 20 min, 26 h au pire. `relance.yml`
+attend 20 min, lance `update.yml`, puis se relance.
+
+- **Pause par l'environnement `pause`** (`wait_timer`) : gratuite sur un dépôt public et sans machine
+  occupée. `deployment: false` évite de remplir l'historique des déploiements.
+- **Pas de service externe** (cron-job.org, Cloudflare) : il faudrait lui confier une clé GitHub.
+  C'est le repli si la chaîne se révèle irrégulière.
+- **Garde-fous** : une seule chaîne à la fois ; arrêt si la pause n'a pas eu lieu ; redémarrage par
+  cron ; pas de lancement quand une mise à jour est déjà en cours ou en attente.
+- **`auto=true`** : traité comme un passage planifié, sans tests et publié seulement si les prix ont changé (D35).
 
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

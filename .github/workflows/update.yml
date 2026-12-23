@@ -8,9 +8,18 @@ on:
     # lancés pile à l'heure, quand la charge est maximale.
     - cron: '7,27,47 * * * *'
   workflow_dispatch:
+    inputs:
+      auto:
+        description: Passage automatique (relance.yml), publie seulement si les prix ont changé
+        type: boolean
+        default: false
+      test_alertes:
+        description: Envoyer un message d'essai sur ntfy
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths-ignore: ['**.md', 'docs/**', 'tools/explore/**', '.github/workflows/keepalive.yml', '.github/workflows/history.yml']
+    paths-ignore: ['**.md', 'docs/**', 'tools/explore/**', '.github/workflows/keepalive.yml', '.github/workflows/history.yml', '.github/workflows/relance.yml']
 
 permissions:
   contents: read
@@ -40,7 +49,7 @@ jobs:
 
       - name: Tests
         # Inutile toutes les 20 min : le code ne change qu'avec un push.
-        if: github.event_name != 'schedule'
+        if: github.event_name != 'schedule' && !inputs.auto
         run: npm test
 
       - name: Adresse du site
@@ -75,6 +84,7 @@ jobs:
         id: decide
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          DEPLOY_EVENT: ${{ inputs.auto && 'schedule' || github.event_name }}
         run: npx tsx pipeline/ci/should-deploy.ts public/data/meta.json "$SITE_URL"
 
       - name: Enregistrer le cache des sources lentes (s'il a changé)
@@ -83,6 +93,15 @@ jobs:
         with:
           path: .cache
           key: carbu-sources-${{ hashFiles('.cache/**') }}
+
+      # Compare avec les prix encore en ligne : à faire avant le déploiement. Un échec ne bloque pas la publication.
+      - name: Alertes de prix (ntfy)
+        if: steps.decide.outputs.deploy == 'true'
+        continue-on-error: true
+        env:
+          ALERTES: ${{ secrets.ALERTES }}
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+        run: npm run --silent alertes -- ${{ inputs.test_alertes && '--test' || '' }}
 
       - name: Construire le site
         if: steps.decide.outputs.deploy == 'true'

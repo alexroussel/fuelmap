@@ -94,7 +94,9 @@ export function App() {
   const filtered = useMemo(() => (current ? filterStations(current.table, current.zones, sel) : null), [current, sel]);
   const stats = useMemo(() => (current && filtered ? priceStats(current.table, fuelIndex, filtered.indices) : null), [current, filtered, fuelIndex]);
 
-  // Recadrage quand la zone change (pas quand le carburant ou les marques changent).
+  // Recadrage quand la zone change (pas quand le carburant ou les marques changent). Dépend de
+  // `zones` et non de `current` : le rafraîchissement en direct remplace la table des prix, pas
+  // les zones, et ne doit pas déplacer la carte.
   const fit = useMemo(() => {
     if (!current) return null;
     const { table: t, zones: z } = current;
@@ -109,7 +111,7 @@ export function App() {
     for (let i = 0; i < t.n; i++) if (inZone(i)) idx.push(i);
     const b = bounds(t, idx);
     return b ? { bounds: b, maxZoom: sel.mode === 'city' ? 13 : 11 } : null;
-  }, [current, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
+  }, [current?.zones, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
 
   const runLocate = () => {
     stopLocate.current?.();

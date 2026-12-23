@@ -128,10 +128,10 @@ export const GREEN_SHARE = 0.25;
 
 /**
  * Stations à mettre en avant (D46) : les `n` moins chères parmi `indices` (ruptures et prix
- * absents exclus), plus toutes les ex æquo du prix minimum. `star` marque celles au prix
- * minimum, limitées à `maxStars` pour ne pas couvrir la carte d'étiquettes. Les stations non
- * étoilées au-dessus de `maxPrice` (hors de la partie verte de l'échelle) sont écartées : un
- * anneau vert sur un prix orange ou rouge prêterait à confusion.
+ * absents exclus), plus toutes celles au même prix que la dernière retenue. `star` marque
+ * celles au prix minimum, limitées à `maxStars` pour ne pas couvrir la carte d'étiquettes.
+ * Au-dessus de `maxPrice` (hors de la partie verte de l'échelle), seules celles au prix minimum
+ * sont gardées : un anneau vert sur un prix orange ou rouge prêterait à confusion.
  */
 export function cheapest(
   t: StationTable,
@@ -154,11 +154,13 @@ export function cheapest(
   const out: { i: number; star: boolean }[] = [];
   let stars = 0;
   for (const i of valid) {
-    const atMin = col[i]! - min < 0.0005;
-    if (out.length >= n && !(atMin && stars < maxStars)) break;
+    const p = col[i]!;
+    const atMin = p - min < 0.0005;
+    // Au-delà de `n`, seuls les ex æquo de la dernière station retenue sont ajoutés.
+    if (out.length >= n && p - col[out[out.length - 1]!.i]! >= 0.0005) break;
+    if (!atMin && p > maxPrice) break;
     const star = atMin && stars < maxStars;
     if (star) stars++;
-    else if (col[i]! > maxPrice) break;
     out.push({ i, star });
   }
   return out;

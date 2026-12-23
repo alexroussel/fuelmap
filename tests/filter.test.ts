@@ -170,9 +170,21 @@ describe('cheapest (mise en avant des moins chères, D46)', () => {
       { i: 1, star: true },
       { i: 3, star: true },
     ]);
+    // Au-delà de maxStars : anneau sans étoile.
     expect(cheapest(tied, 0, [0, 1, 3], 1, 2)).toEqual([
       { i: 0, star: true },
       { i: 1, star: true },
+      { i: 3, star: false },
+    ]);
+  });
+  it('ex æquo de la dernière retenue : tous entourés, pas le prix suivant', () => {
+    // 1,848 / 1,855 / 1,860 / 1,860 / 1,869 (cas de Castres).
+    const t = decodeStations({ ...file, price: [[1860, 1848, 1869, 1855, 1860], ...file.price.slice(1)], ruptTemp: [0, 0, 0, 0, 0], ruptDef: [0, 0, 0, 0, 0] });
+    expect(cheapest(t, 0, [0, 1, 2, 3, 4])).toEqual([
+      { i: 1, star: true },
+      { i: 3, star: false },
+      { i: 0, star: false },
+      { i: 4, star: false },
     ]);
   });
 });

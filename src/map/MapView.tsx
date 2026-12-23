@@ -78,12 +78,12 @@ export function MapView(props: MapProps) {
   const latest = useRef(props);
   latest.current = props;
   const ready = useRef(false);
-  const popup = useRef<Popup | null>(null);
+  const popup = useRef<{ popup: Popup; el: HTMLElement; i: number; country: string } | null>(null);
 
   const openPopup = (i: number) => {
     const m = map.current;
     if (!m) return;
-    popup.current?.remove();
+    popup.current?.popup.remove();
     const el = document.createElement('div');
     render(latest.current.renderPopup(i), el);
     const { table: t } = latest.current;
@@ -91,8 +91,11 @@ export function MapView(props: MapProps) {
       .setLngLat([t.lon[i]!, t.lat[i]!])
       .setDOMContent(el)
       .addTo(m);
-    p.on('close', () => render(null, el));
-    popup.current = p;
+    p.on('close', () => {
+      render(null, el);
+      if (popup.current?.popup === p) popup.current = null;
+    });
+    popup.current = { popup: p, el, i, country: t.country };
   };
 
   /** Recalcule l'échelle de couleur sur les stations visibles (repli : toute la sélection). */
@@ -230,6 +233,15 @@ export function MapView(props: MapProps) {
   }, []);
 
   useEffect(pushData, [props.table, props.indices, props.fuelIndex, props.near?.lat, props.near?.lon, props.near?.radiusKm, props.near?.accuracy]);
+
+  // Popup ouverte : elle suit le carburant choisi et les prix rafraîchis en direct. Après un
+  // changement de pays, son indice désigne une autre station : on la ferme.
+  useEffect(() => {
+    const open = popup.current;
+    if (!open) return;
+    if (open.country !== props.table.country) open.popup.remove();
+    else render(props.renderPopup(open.i), open.el);
+  }, [props.table, props.fuelIndex]);
 
   const styleUrl = useRef(props.dark ? STYLE_DARK : STYLE_LIGHT);
   useEffect(() => {

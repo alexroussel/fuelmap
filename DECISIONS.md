@@ -288,7 +288,7 @@ L'anneau coloré de 3 px autour du logo était trop discret pour comparer les pr
   texte (`icon-text-fit`) et teintée par `icon-color` : une seule image pour toutes les couleurs.
   Le jaune devient ambre (#e39a0f) pour que le blanc reste lisible.
 - **Moins chères de l'écran** (`cheapest`, src/filter.ts) : les 3 stations les moins chères
-  visibles reçoivent un anneau vert ; celle(s) au prix minimum (ex æquo compris, 5 au plus)
+  visibles, et toutes celles au même prix que la troisième, reçoivent un anneau vert ; celle(s) au prix minimum (ex æquo compris, 5 au plus)
   un badge « ★ Moins cher ». Calculé à chaque déplacement, sans repli sur toute la sélection,
   et seulement une fois les groupes éclatés (zoom > 8).
 - **« À l'écran » = visible et pas derrière le panneau** (`hiddenBy`, src/map/viewport.ts) :

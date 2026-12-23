@@ -338,5 +338,52 @@ Section « Historique des prix » dans la popup d'une station : courbe du carbur
 espagnols étaient figés à cette date. Le même service (mêmes chemins, même format, historique
 compris) répond sur `energia.serviciosmin.gob.es`, utilisé désormais.
 
+**Injoignable depuis GitHub** : constaté le 23/12/2026, cette adresse répond depuis un poste en France
+mais pas depuis les serveurs de GitHub Actions (délai de connexion dépassé à chaque essai, sur
+deux workflows). Contourné par D51.
+
+## D50 — Stations superposées : la moins chère devant
+
+Chaque station (anneau, logo, prix) est dessinée comme **une seule image** (`drawMarker`), et les
+images sont empilées par prix (`symbol-sort-key` = −prix) : la moins chère devant, les ruptures
+derrière. Avant, tous les prix passaient devant tous les logos. Une couche image + texte triée ne
+suffit pas : MapLibre dessine toutes les images d'une couche, puis tous ses textes.
+
+- L'image dépend de l'enseigne, d'une nuance parmi 17 et du prix ; elle est créée à la demande
+  (1 200 gardées au plus). La mise en page n'est refaite que si l'échelle bouge d'un demi-centime.
+- Tous les prix sont affichés, même recouverts ; avant, une étiquette en collision disparaissait.
+- Les moins chères de la vue sont redessinées avec leur anneau au-dessus de toutes les autres.
+- Prix de plus de 48 h : voile gris opaque au lieu de la transparence, qui laissait voir derrière.
+- Un clic sur des stations superposées ouvre la moins chère.
+
+## D51 — Espagne : prix lus par le navigateur, historique envoyé d'un PC
+
+Le ministère accepte les appels d'un navigateur (`Access-Control-Allow-Origin: *`) mais pas les
+connexions de GitHub Actions (D49). Quand les prix espagnols publiés ont plus d'une heure, l'app les
+lit donc elle-même. Si GitHub retrouve l'accès, cette lecture automatique s'arrête d'elle-même.
+
+- Le fichier complet fait 12 Mo, non compressés : trop pour un téléphone. On lit le **carburant
+  choisi pour tout le pays** (4,3 Mo pour le gazole, environ 4 s), puis les **provinces affichées**
+  (0,1 à 1 Mo, tous carburants) si la vue en compte 6 au plus. Une sélection de 6 provinces ou
+  moins se contente des provinces. Une lecture vaut 30 min ; nouvel essai 2 min après un échec.
+- Économiseur de données du navigateur : pas de lecture nationale automatique.
+- L'heure du relevé est recopiée sur chaque prix : un prix pas encore relu est affiché comme ancien,
+  et le bandeau donne l'heure du plus ancien prix affiché.
+- Réponse avec moins de la moitié des stations attendues : refusée. Stations ouvertes depuis la
+  dernière publication : absentes (elles viennent du fichier publié).
+- **Historique** : `npm run history:es` le construit sur un PC et l'envoie en pièce jointe de la
+  release `historique-es` ; `history.yml` prend le plus à jour entre ce fichier et son cache.
+  Un jour prend environ 4 s, l'année entière environ 25 min (`-- --days 365`).
+
+## D52 — Calculateur de plein
+
+Section « Mon plein » du panneau : un volume (coût) ou un montant (litres), 50 L par défaut, gardé
+dans `localStorage`, jamais dans l'URL. Résultat au prix le plus bas, au prix moyen, et l'écart.
+Repris dans la popup (carburant choisi, écart avec la moyenne) et sur chaque ligne de la liste.
+
+- La **moyenne** est celle de la sélection (zone, marques, carburant), nommée à côté du résultat ;
+  pas celle de l'écran, qui changerait à chaque déplacement.
+- Le trajet jusqu'à la station n'est pas compté : c'est l'étape « rentabilité du détour ».
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

@@ -1,5 +1,5 @@
 import type { ExpressionSpecification, LayerSpecification } from 'maplibre-gl';
-import { BADGE_PREFIX, BEST_TAG, PRICE_PILL } from './badges';
+import { BEST_TAG, MARKER, type MarkerSpec } from './badges';
 
 export const SOURCE = 'stations';
 export const NEAR_SOURCE = 'near';
@@ -44,6 +44,38 @@ const priceText = (prop: string): ExpressionSpecification => [
   { locale: 'fr-FR', 'min-fraction-digits': 3, 'max-fraction-digits': 3 },
 ];
 
+/** Nuances du dégradé utilisées par les marqueurs (une image par nuance, cf. markerImage). */
+const SHADES = 16;
+const MARKER_PREFIX = 'marker|';
+
+const hex = (c: string) => [1, 3, 5].map((k) => parseInt(c.slice(k, k + 2), 16));
+
+/** Couleur du dégradé pour `t` entre 0 (moins cher) et 1 (plus cher) : même calcul que `ramp`. */
+export function rampColor(t: number): string {
+  const [a, b, k] = t < 0.5 ? [hex(GREEN), hex(YELLOW), t * 2] : [hex(YELLOW), hex(RED), t * 2 - 1];
+  return `rgb(${a.map((v, n) => Math.round(v + (b[n]! - v) * k)).join(', ')})`;
+}
+
+/** Nom de l'image d'une station : enseigne, nuance, ancienneté et prix, relus par parseMarker. */
+export const markerImage = (lo: number, hi: number): ExpressionSpecification => [
+  'concat',
+  MARKER_PREFIX,
+  ['get', 'b'],
+  '|',
+  ['case', ['==', ['get', 'r'], 1], '-', ['to-string', ['round', ['*', SHADES, ['max', 0, ['min', 1, ['/', ['-', ['get', 'p'], lo], hi - lo]]]]]]],
+  '|',
+  ['to-string', ['get', 's']],
+  '|',
+  ['case', ['==', ['get', 'r'], 1], 'rupture', priceText('p')],
+];
+
+export function parseMarker(id: string): MarkerSpec | null {
+  if (!id.startsWith(MARKER_PREFIX)) return null;
+  const [brand, shade, stale, label] = id.slice(MARKER_PREFIX.length).split('|');
+  if (!brand || !shade || label === undefined) return null;
+  return { brand, color: shade === '-' ? GRAY : rampColor(Number(shade) / SHADES), label, stale: stale === '1' };
+}
+
 /** Au-delà de ce zoom, les stations ne sont plus regroupées. */
 export const CLUSTER_MAX_ZOOM = 8;
 
@@ -51,7 +83,55 @@ export const CLUSTER_MAX_ZOOM = 8;
 export const LABEL_ZOOM = 11.5;
 
 /** Rayon du marqueur détaillé : enseigne (disque de 20 px de rayon) entourée d'un anneau couleur prix. */
-const DETAIL_RADIUS = 23;
+const DETAIL_RADIUS = MARKER.radius;
+
+/** Couches dont la couleur ou l'image dépend de l'échelle de prix de la vue. */
+export const DOT_LAYERS = ['stations', 'best-dots'];
+export const MARKER_LAYERS = ['station-markers', 'best-markers'];
+
+/**
+ * Stations d'une source : simple point de loin, marqueur complet de près. Quand elles se
+ * chevauchent, les moins chères sont dessinées devant (D50) ; les ruptures (RUPTURE_PRICE) derrière.
+ */
+function stationPair(dots: string, markers: string, source: string, minzoom: number): LayerSpecification[] {
+  const cheapestOnTop: ExpressionSpecification = ['-', 0, ['get', 'p']];
+  return [
+    {
+      id: dots,
+      type: 'circle',
+      source,
+      filter: ['!', ['has', 'point_count']],
+      minzoom,
+      maxzoom: LABEL_ZOOM,
+      layout: { 'circle-sort-key': cheapestOnTop },
+      paint: {
+        'circle-color': stationColor(0, 1),
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3.5, 9, 5.5, 11, 7, LABEL_ZOOM, DETAIL_RADIUS],
+        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, LABEL_ZOOM, 2],
+        'circle-stroke-color': '#ffffff',
+        // Prix de plus de 48 h : marqueur atténué (D7 / consigne « prix anciens signalés »).
+        'circle-opacity': ['case', ['==', ['get', 's'], 1], 0.45, 1],
+        'circle-stroke-opacity': ['case', ['==', ['get', 's'], 1], 0.6, 1],
+      },
+    },
+    {
+      // Images créées à la demande (cf. MapView).
+      id: markers,
+      type: 'symbol',
+      source,
+      filter: ['!', ['has', 'point_count']],
+      minzoom: LABEL_ZOOM,
+      layout: {
+        'icon-image': markerImage(0, 1),
+        'icon-anchor': 'top',
+        'icon-offset': [0, -MARKER.cy],
+        'icon-allow-overlap': true,
+        'icon-ignore-placement': true,
+        'symbol-sort-key': cheapestOnTop,
+      },
+    },
+  ];
+}
 
 export function stationLayers(): LayerSpecification[] {
   return [
@@ -102,8 +182,10 @@ export function stationLayers(): LayerSpecification[] {
       },
       paint: { 'text-color': '#ffffff', 'text-halo-color': 'rgba(0,0,0,0.45)', 'text-halo-width': 1 },
     },
+    ...stationPair('stations', 'station-markers', SOURCE, 0),
     {
-      // Anneau vert autour des 3 stations les moins chères de la vue (et des ex æquo).
+      // Anneau vert autour des 3 stations les moins chères de la vue (et des ex æquo),
+      // par-dessus les autres stations ; elles y sont redessinées.
       id: 'best-ring',
       type: 'circle',
       source: BEST_SOURCE,
@@ -116,65 +198,7 @@ export function stationLayers(): LayerSpecification[] {
         'circle-stroke-color': GREEN,
       },
     },
-    {
-      id: 'stations',
-      type: 'circle',
-      source: SOURCE,
-      filter: ['!', ['has', 'point_count']],
-      paint: {
-        'circle-color': stationColor(0, 1),
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 5, 3.5, 9, 5.5, 11, 7, LABEL_ZOOM, DETAIL_RADIUS],
-        'circle-stroke-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, LABEL_ZOOM, 2],
-        'circle-stroke-color': '#ffffff',
-        // Prix de plus de 48 h : marqueur atténué (D7 / consigne « prix anciens signalés »).
-        'circle-opacity': ['case', ['==', ['get', 's'], 1], 0.45, 1],
-        'circle-stroke-opacity': ['case', ['==', ['get', 's'], 1], 0.6, 1],
-      },
-    },
-    {
-      // Pastille de l'enseigne au centre du marqueur (images créées à la demande, cf. MapView).
-      id: 'station-logo',
-      type: 'symbol',
-      source: SOURCE,
-      filter: ['!', ['has', 'point_count']],
-      minzoom: LABEL_ZOOM,
-      layout: {
-        'icon-image': ['concat', BADGE_PREFIX, ['get', 'b']],
-        'icon-allow-overlap': true,
-        'icon-ignore-placement': true,
-      },
-      paint: { 'icon-opacity': ['case', ['==', ['get', 's'], 1], 0.55, 1] },
-    },
-    {
-      // Prix sous le marqueur, en blanc dans une étiquette de la couleur du prix (D46). Quand
-      // les étiquettes se chevauchent, les moins chères passent en priorité (les autres
-      // réapparaissent en zoomant).
-      id: 'station-label',
-      type: 'symbol',
-      source: SOURCE,
-      filter: ['!', ['has', 'point_count']],
-      minzoom: LABEL_ZOOM,
-      layout: {
-        'text-field': ['case', ['==', ['get', 'r'], 1], 'rupture', priceText('p')],
-        'text-font': ['Noto Sans Bold'],
-        'text-size': ['case', ['==', ['get', 'r'], 1], 11, 14],
-        'text-anchor': 'top',
-        'text-offset': [0, 2.05],
-        'text-padding': 1,
-        'icon-image': PRICE_PILL,
-        'icon-text-fit': 'both',
-        'icon-text-fit-padding': [2, 7, 1, 7],
-        'symbol-sort-key': ['get', 'p'],
-      },
-      paint: {
-        'icon-color': stationColor(0, 1),
-        'icon-opacity': ['case', ['==', ['get', 's'], 1], 0.6, 1],
-        'text-color': '#ffffff',
-        'text-halo-color': 'rgba(0,0,0,0.25)',
-        'text-halo-width': 0.8,
-        'text-opacity': ['case', ['==', ['get', 's'], 1], 0.75, 1],
-      },
-    },
+    ...stationPair('best-dots', 'best-markers', BEST_SOURCE, CLUSTER_MAX_ZOOM + 1),
     {
       // « ★ Moins cher » au-dessus de la (ou des, à égalité) station la moins chère de la vue.
       id: 'best-tag',

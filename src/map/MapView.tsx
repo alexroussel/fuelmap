@@ -5,9 +5,23 @@ import { render, type VNode } from 'preact';
 import { useEffect, useRef } from 'preact/hooks';
 import type { StationTable } from '../data';
 import { GREEN_SHARE, cheapest, priceStats, type PriceStats } from '../filter';
-import { BADGE_PREFIX, BEST_TAG, PIXEL_RATIO, PRICE_PILL, drawBadge, drawBestTag, logoUrl, pricePill } from './badges';
+import { BEST_TAG, PIXEL_RATIO, drawBestTag, drawMarker, logoUrl } from './badges';
 import { hiddenBy, panToShow, type Rect } from './viewport';
-import { BEST_SOURCE, CLUSTER_MAX_ZOOM, NEAR_SOURCE, RUPTURE_PRICE, SOURCE, circlePolygon, clusterColor, stationColor, stationLayers } from './layers';
+import {
+  BEST_SOURCE,
+  CLUSTER_MAX_ZOOM,
+  DOT_LAYERS,
+  MARKER_LAYERS,
+  NEAR_SOURCE,
+  RUPTURE_PRICE,
+  SOURCE,
+  circlePolygon,
+  clusterColor,
+  markerImage,
+  parseMarker,
+  stationColor,
+  stationLayers,
+} from './layers';
 
 // MapLibre 6 charge son worker depuis un fichier séparé : on laisse Vite l'émettre et on lui donne l'URL.
 setWorkerUrl(workerUrl);
@@ -31,19 +45,34 @@ export interface MapProps {
   onVisibleStats: (s: PriceStats | null) => void;
   /** Contenu de la popup d'une station (composant Preact rendu dans la popup MapLibre). */
   renderPopup: (i: number) => VNode;
+  /** Autres données lues par `renderPopup` : la popup ouverte est redessinée quand elles changent. */
+  popupData: unknown;
   /** Station à centrer et ouvrir (depuis la liste) ; un nouvel objet déclenche l'action. */
   focus: { i: number } | null;
   /** Emprise visible [ouest, sud, est, nord], après chaque déplacement. */
   onView: (b: [number, number, number, number]) => void;
 }
 
-function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.FeatureCollection<GeoJSON.Point> {
+/** Propriétés lues par les expressions de layers.ts : indice, enseigne, prix, rupture, prix ancien. */
+interface StationProps {
+  i: number;
+  b: string;
+  p: number;
+  r: 0 | 1;
+  s: 0 | 1;
+  /** Source « best » : porte l'étoile. */
+  star?: 0 | 1;
+}
+
+/** Marqueurs gardés en mémoire (≈ 75 Ko chacun) ; au-delà, les plus anciens sont redessinés au besoin. */
+const MAX_MARKERS = 1200;
+
+function toGeoJson(t: StationTable, indices: ArrayLike<number>, fi: number): GeoJSON.FeatureCollection<GeoJSON.Point, StationProps> {
   const now = Date.now();
   const bit = 1 << fi;
   const price = t.price[fi]!;
   const time = t.time[fi]!;
-  const brands = t.brands;
-  const features: GeoJSON.Feature<GeoJSON.Point>[] = new Array(indices.length);
+  const features: GeoJSON.Feature<GeoJSON.Point, StationProps>[] = new Array(indices.length);
   for (let k = 0; k < indices.length; k++) {
     const i = indices[k]!;
     const rupture = (t.ruptTemp[i]! & bit) !== 0 || Number.isNaN(price[i]!);
@@ -53,7 +82,7 @@ function toGeoJson(t: StationTable, indices: Int32Array, fi: number): GeoJSON.Fe
       geometry: { type: 'Point', coordinates: [t.lon[i]!, t.lat[i]!] },
       properties: {
         i,
-        b: brands[t.brand[i]!] ?? 'other',
+        b: t.brands[t.brand[i]!] ?? 'other',
         p: rupture ? RUPTURE_PRICE : price[i]!,
         r: rupture ? 1 : 0,
         s: !rupture && time[i]! > 0 && now - time[i]! > STALE_MS ? 1 : 0,
@@ -78,6 +107,8 @@ export function MapView(props: MapProps) {
   const latest = useRef(props);
   latest.current = props;
   const ready = useRef(false);
+  /** Échelle de prix des marqueurs affichés ; vide après un changement de style. */
+  const scale = useRef('');
   const popup = useRef<{ popup: Popup; el: HTMLElement; i: number; country: string } | null>(null);
 
   const openPopup = (i: number) => {
@@ -129,17 +160,19 @@ export function MapView(props: MapProps) {
     const stats = priceStats(t, fuelIndex, visible) ?? priceStats(t, fuelIndex, indices);
     const lo = stats?.lo ?? 0;
     const hi = stats?.hi ?? 1;
-    m.setPaintProperty('stations', 'circle-color', stationColor(lo, hi));
-    m.setPaintProperty('station-label', 'icon-color', stationColor(lo, hi));
+    for (const layer of DOT_LAYERS) m.setPaintProperty(layer, 'circle-color', stationColor(lo, hi));
+    // Changer d'image refait la mise en page des tuiles : seulement si l'échelle a bougé (au demi-centime).
+    const round = (v: number) => Math.round(v * 200) / 200;
+    const [mlo, mhi] = [round(lo), Math.max(round(hi), round(lo) + 0.005)];
+    if (scale.current !== `${mlo}|${mhi}`) {
+      scale.current = `${mlo}|${mhi}`;
+      for (const layer of MARKER_LAYERS) m.setLayoutProperty(layer, 'icon-image', markerImage(mlo, mhi));
+    }
     // Moins chères de la vue (sans repli sur toute la sélection : elles doivent être à l'écran).
-    (m.getSource(BEST_SOURCE) as GeoJSONSource).setData({
-      type: 'FeatureCollection',
-      features: cheapest(t, fuelIndex, visible, 3, 5, lo + (hi - lo) * GREEN_SHARE).map(({ i, star }) => ({
-        type: 'Feature',
-        properties: { i, star: star ? 1 : 0 },
-        geometry: { type: 'Point', coordinates: [t.lon[i]!, t.lat[i]!] },
-      })),
-    });
+    const best = cheapest(t, fuelIndex, visible, 3, 5, lo + (hi - lo) * GREEN_SHARE);
+    const bestData = toGeoJson(t, best.map((x) => x.i), fuelIndex);
+    best.forEach((x, k) => (bestData.features[k]!.properties.star = x.star ? 1 : 0));
+    (m.getSource(BEST_SOURCE) as GeoJSONSource).setData(bestData);
     m.setPaintProperty('clusters', 'circle-color', clusterColor(lo, hi));
     latest.current.onVisibleStats(stats);
     latest.current.onView([b.getWest(), b.getSouth(), b.getEast(), b.getNorth()]);
@@ -169,8 +202,7 @@ export function MapView(props: MapProps) {
     if (m.getSource(SOURCE)) return;
     m.addSource(NEAR_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
     m.addSource(BEST_SOURCE, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-    const pill = pricePill();
-    if (!m.hasImage(PRICE_PILL)) m.addImage(PRICE_PILL, pill.image, pill.options);
+    scale.current = '';
     if (!m.hasImage(BEST_TAG)) m.addImage(BEST_TAG, drawBestTag(), { pixelRatio: PIXEL_RATIO });
     m.addSource(SOURCE, {
       type: 'geojson',
@@ -200,19 +232,40 @@ export function MapView(props: MapProps) {
     m.touchZoomRotate.disableRotation();
     m.addControl(new NavigationControl({ showCompass: false }), 'top-right');
     m.on('style.load', addOverlay);
-    // Pastilles d'enseigne créées à la première utilisation (et recréées après un changement de
-    // style). MapLibre 6 attend que le résolveur ait ajouté l'image avant de placer le symbole.
-    m.setMissingStyleImageResolver((id) => {
-      if (!id.startsWith(BADGE_PREFIX)) return;
-      const brand = id.slice(BADGE_PREFIX.length);
-      m.addImage(id, drawBadge(brand), { pixelRatio: PIXEL_RATIO });
+    // Marqueurs dessinés à la première utilisation (et redessinés après un changement de style).
+    // MapLibre 6 attend que le résolveur ait ajouté l'image avant de placer le symbole. Le logo
+    // d'une enseigne est chargé une fois ; en attendant, la pastille aux couleurs de la marque.
+    const logos = new Map<string, HTMLImageElement | null>();
+    const drawn = new Set<string>();
+    const logoOf = (brand: string): HTMLImageElement | undefined => {
+      const known = logos.get(brand);
+      if (known !== undefined) return known ?? undefined;
+      logos.set(brand, null);
       const url = logoUrl(brand);
-      if (!url) return;
+      if (!url) return undefined;
       const img = new Image();
       img.onload = () => {
-        if (m.hasImage(id)) m.updateImage(id, drawBadge(brand, img));
+        logos.set(brand, img);
+        for (const id of drawn) {
+          const spec = parseMarker(id);
+          if (spec?.brand === brand && m.hasImage(id)) m.updateImage(id, drawMarker(spec, img));
+        }
       };
       img.src = url;
+      return undefined;
+    };
+    m.setMissingStyleImageResolver((id) => {
+      const spec = parseMarker(id);
+      if (!spec) return;
+      m.addImage(id, drawMarker(spec, logoOf(spec.brand)), { pixelRatio: PIXEL_RATIO });
+      drawn.delete(id);
+      drawn.add(id);
+      // Les tuiles affichées gardent leur propre copie : retirer une vieille image est sans effet visible.
+      for (const old of drawn) {
+        if (drawn.size <= MAX_MARKERS) break;
+        drawn.delete(old);
+        if (m.hasImage(old)) m.removeImage(old);
+      }
     });
     m.on('moveend', recolor);
     // Panneau ouvert, replié ou redimensionné : la partie visible de la carte change.
@@ -229,12 +282,13 @@ export function MapView(props: MapProps) {
       const zoom = await (m.getSource(SOURCE) as GeoJSONSource).getClusterExpansionZoom(f.properties.cluster_id as number);
       m.easeTo({ center: (f.geometry as GeoJSON.Point).coordinates as [number, number], zoom });
     });
-    m.on('click', 'stations', (e) => {
-      const f = e.features?.[0];
-      if (!f) return;
-      openPopup(f.properties.i as number);
+    const stations = ['stations', 'station-markers'];
+    m.on('click', stations, (e) => {
+      // Stations superposées : celle de devant, donc la moins chère.
+      const f = e.features?.reduce((a, x) => ((x.properties.p as number) < (a.properties.p as number) ? x : a));
+      if (f) openPopup(f.properties.i as number);
     });
-    for (const layer of ['clusters', 'stations']) {
+    for (const layer of ['clusters', ...stations]) {
       m.on('mouseenter', layer, () => (m.getCanvas().style.cursor = 'pointer'));
       m.on('mouseleave', layer, () => (m.getCanvas().style.cursor = ''));
     }
@@ -254,7 +308,7 @@ export function MapView(props: MapProps) {
     if (!open) return;
     if (open.country !== props.table.country) open.popup.remove();
     else render(props.renderPopup(open.i), open.el);
-  }, [props.table, props.fuelIndex]);
+  }, [props.table, props.fuelIndex, props.popupData]);
 
   const styleUrl = useRef(props.dark ? STYLE_DARK : STYLE_LIGHT);
   useEffect(() => {

@@ -38,6 +38,12 @@ jobs:
           key: carbu-history-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: carbu-history-
 
+      # Le ministère espagnol refuse les connexions de GitHub : fichier envoyé par `npm run history:es` (D51).
+      - name: Récupérer l'historique espagnol envoyé depuis un PC
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download historique-es --pattern es-history.json.gz --dir .history --clobber || echo "Aucun historique envoyé"
+
       - name: Construire l'historique
         # SITE_URL : liste des stations publiées, et reprise de l'historique en ligne si le cache est perdu.
         env:

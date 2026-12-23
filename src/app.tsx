@@ -3,13 +3,15 @@ import { About } from './About';
 import { paths, type CountryCode, type Meta, type ZonesFile } from '../shared/schema';
 import { loadJson, loadMeta, loadStations, type StationTable } from './data';
 import { bounds, filterStations, priceStats, zonePredicate, type PriceStats } from './filter';
+import { readFill, saveFill, zoneLabel, type Fill } from './fill';
 import { euro, int } from './format';
 import { locateBest } from './geo';
 import { ListView } from './list/ListView';
 import { LIVE_MAX_STATIONS, countInBounds, liveRefreshFr } from './live';
+import { ES_RETRY_MS, ES_TTL_MS, esUnits, loadUnit, oldestPrice, stampTimes, type EsUnit } from './live-es';
 import { MapView } from './map/MapView';
 import { RAMP_CSS } from './map/layers';
-import { Freshness, type LiveState } from './panel/Freshness';
+import { Freshness, STALE_DATA_MS, type LiveState } from './panel/Freshness';
 import { Panel } from './panel/Panel';
 import { StationPopup } from './popup/StationPopup';
 import { COUNTRY_BOUNDS, type Selection } from './state';
@@ -58,9 +60,14 @@ export function App() {
   // Mobile : feuille du bas fermée par défaut. Ordinateur : panneau ouvert, repliable (D47).
   const [expanded, setExpanded] = useState(false);
   const [folded, setFolded] = useState(() => readFolded());
+  const [fill, setFill] = useState<Fill>(readFill);
+  useEffect(() => saveFill(fill), [fill]);
   const [view, setView] = useState<'map' | 'list'>('map');
   const [focus, setFocus] = useState<{ i: number } | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
+  const [liveEs, setLiveEs] = useState<LiveState | null>(null);
+  /** Espagne : prochaine lecture automatique permise, par unité (D51). */
+  const esNext = useRef(new Map<EsUnit, number>());
   const [viewBounds, setViewBounds] = useState<[number, number, number, number] | null>(null);
   const viewRef = useRef(viewBounds);
   viewRef.current = viewBounds;
@@ -85,7 +92,11 @@ export function App() {
     if (!meta?.countries[sel.country] || data[sel.country]) return;
     const c = sel.country;
     Promise.all([loadStations(c), loadJson<ZonesFile>(paths.zones(c))])
-      .then(([table, zones]) => setData((d) => ({ ...d, [c]: { table, zones } })))
+      .then(([table, zones]) => {
+        const m = meta.countries[c]!;
+        if (c === 'ES') stampTimes(table, Date.parse(m.sourceAt ?? m.fetchedAt));
+        setData((d) => ({ ...d, [c]: { table, zones } }));
+      })
       .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
   }, [meta, sel.country]);
 
@@ -112,6 +123,9 @@ export function App() {
     const b = bounds(t, idx);
     return b ? { bounds: b, maxZoom: sel.mode === 'city' ? 13 : 11 } : null;
   }, [current?.zones, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
+
+  // Plein affiché dans la popup : nouvel objet quand la saisie, la moyenne ou la zone change.
+  const plein = useMemo(() => (current ? { fill, avg: stats?.avg ?? null, zone: zoneLabel(sel, current.zones) } : null), [fill, stats, sel, current?.zones]);
 
   const runLocate = () => {
     stopLocate.current?.();
@@ -152,6 +166,54 @@ export function App() {
       );
   };
 
+  // Espagne : lecture directe auprès du ministère. Les colonnes du tableau sont modifiées sur place,
+  // la copie de l'objet déclenche le rendu.
+  const runSpain = async (units: EsUnit[]) => {
+    const table = data.ES?.table;
+    if (!table || !units.length) return;
+    for (const u of units) esNext.current.set(u, Infinity); // en cours
+    setLiveEs({ at: null, fetched: 0, changed: 0, busy: true, error: null });
+    let changed = 0;
+    let error: string | null = null;
+    const queue = [...units];
+    const worker = async () => {
+      for (let u = queue.shift(); u; u = queue.shift()) {
+        try {
+          changed += await loadUnit(table, u);
+          esNext.current.set(u, Date.now() + ES_TTL_MS);
+          setData((d) => ({ ...d, ES: { ...d.ES!, table: { ...table } } }));
+        } catch (e) {
+          error = `échec : ${e instanceof Error ? e.message : e}`;
+          esNext.current.set(u, Date.now() + ES_RETRY_MS);
+        }
+      }
+    };
+    await Promise.all([worker(), worker(), worker()]);
+    // Une autre lecture peut avoir commencé entre-temps : c'est elle qui terminera l'affichage.
+    const busy = [...esNext.current.values()].includes(Infinity);
+    setLiveEs({ at: error ? null : Date.now(), fetched: 0, changed, busy, error });
+  };
+
+  // Automatique quand les prix publiés ont plus d'une heure ; pas de lecture nationale en mode
+  // « économiseur de données » (le bouton reste disponible).
+  useEffect(() => {
+    const m = meta?.countries.ES;
+    if (sel.country !== 'ES' || !m || !current || !filtered || !viewBounds || !online) return;
+    if (Date.now() - Date.parse(m.sourceAt ?? m.fetchedAt) <= STALE_DATA_MS) return;
+    const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false;
+    const timer = setTimeout(() => {
+      const units = esUnits(current.table, filtered.indices, sel.fuel, viewBounds, saveData);
+      void runSpain(units.filter((u) => (esNext.current.get(u) ?? 0) <= Date.now()));
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [meta, sel.country, sel.fuel, current, filtered, viewBounds, online]);
+
+  const refreshSpain = () => {
+    if (!current || !filtered || !viewBounds) return;
+    void runSpain(esUnits(current.table, filtered.indices, sel.fuel, viewBounds).filter((u) => esNext.current.get(u) !== Infinity));
+  };
+  const asOf = useMemo(() => (current && filtered && sel.country === 'ES' ? oldestPrice(current.table, fuelIndex, filtered.indices) : null), [current, filtered, fuelIndex]);
+
   const pick = (i: number) => {
     setView('map');
     setExpanded(false);
@@ -174,7 +236,8 @@ export function App() {
         padding={padding}
         dark={dark}
         onVisibleStats={setVisible}
-        renderPopup={(i) => <StationPopup table={current.table} zones={current.zones} i={i} fuel={sel.fuel} />}
+        renderPopup={(i) => <StationPopup table={current.table} zones={current.zones} i={i} fuel={sel.fuel} plein={plein} />}
+        popupData={plein}
         focus={focus}
         onView={setViewBounds}
       />
@@ -186,6 +249,7 @@ export function App() {
           indices={filtered.indices}
           fuelIndex={fuelIndex}
           stats={stats}
+          fill={fill}
           near={sel.mode === 'near' ? sel.near : null}
           onPick={pick}
         />
@@ -199,6 +263,8 @@ export function App() {
         brandCounts={filtered.brandCounts}
         stats={stats}
         shown={filtered.indices.length}
+        fill={fill}
+        onFill={setFill}
         locate={{ ...locate, run: runLocate }}
         expanded={mobile ? expanded : !folded}
         onToggleExpanded={() => (mobile ? setExpanded((e) => !e) : setFolded((f) => saveFolded(!f)))}
@@ -210,9 +276,10 @@ export function App() {
             <Freshness
               country={sel.country}
               meta={meta.countries[sel.country]!}
-              live={live}
-              onLive={sel.country === 'FR' ? runLive : null}
-              liveBlocked={liveBlocked}
+              live={sel.country === 'ES' ? liveEs : live}
+              asOf={asOf}
+              onLive={sel.country === 'ES' ? refreshSpain : runLive}
+              liveBlocked={sel.country === 'ES' ? null : liveBlocked}
               offline={!online}
             />
           )

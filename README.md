@@ -88,7 +88,8 @@ Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (And
 
 ### Limites connues
 
-- **Crons en retard** : les crons GitHub sont souvent retardés de 5 à 30 min, parfois sautés aux heures chargées. Le bouton « Rafraîchir en direct » de l'application complète pour la zone affichée (France), et le bandeau signale toute donnée de plus d'1 h.
+- **Crons en retard** : les crons GitHub sont souvent retardés de 5 à 30 min, parfois sautés aux heures chargées. Le bouton « Rafraîchir en direct » de l'application complète pour la zone affichée, et le bandeau signale toute donnée de plus d'1 h.
+- **Espagne** : le ministère espagnol n'accepte pas les connexions de GitHub. L'application lit donc les prix espagnols directement depuis le navigateur (environ 4 Mo par carburant, valables 30 min).
 - **Inactivité** : GitHub désactive les workflows planifiés d'un dépôt public après 60 jours sans activité. `keepalive.yml` les réactive chaque semaine et, si `main` n'a pas bougé depuis 45 jours, pousse un commit vide sur une branche à part `keepalive`. Si malgré tout le site cesse de se mettre à jour : **Actions → Mise à jour des prix → Enable workflow**.
 - **Bande passante** : GitHub Pages applique une limite « souple » de 100 Go/mois et un site de 1 Go maximum. Le site entier fait environ 25 Mo avec l'historique et une visite environ 1 Mo ; l'historique d'un département (10 à 110 Ko) n'est chargé qu'à l'ouverture d'une courbe.
 - **Fond de carte** : il dépend du service gratuit OpenFreeMap.
@@ -98,6 +99,16 @@ Sur le téléphone, ouvrez cette adresse puis « Installer l'application » (And
 ```bash
 npm run history -- --country fr
 ```
+
+### Historique espagnol
+
+À lancer sur un PC (avec `gh` connecté au compte du dépôt), par exemple une fois par semaine. La commande télécharge les jours manquants, envoie le résultat à GitHub et lance la publication :
+
+```bash
+npm run history:es
+```
+
+La première fois, `npm run history:es -- --days 365` rattrape toute l'année en 25 minutes environ.
 
 construit l'historique français (environ 10 s, 70 Mo téléchargés) après un premier `npm run data`. Sans `--country`, 30 jours espagnols sont aussi ajoutés (environ 2 min).
 

@@ -6,10 +6,10 @@ import type { Previous } from '../lib/previous';
 import type { Station } from '../model';
 import { buildCountryOutput, writeCountryOutput, type ZoneRefs } from '../output';
 import { validateStations } from '../validate';
+import { ES_BASE_URL } from './fuels';
 import { parseEsResponse, type EsResponse } from './parse';
 import { ES_PROVINCES, ES_REGIONS } from './zones';
 
-export const ES_BASE_URL = 'https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/';
 export const ES_URL = `${ES_BASE_URL}EstacionesTerrestres/`;
 const MIN_STATIONS_ES = 9000;
 const forcedFailure = (process.env.CARBU_FORCE_FAIL ?? '').split(',').includes('es');

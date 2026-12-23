@@ -3,7 +3,7 @@ import { DAY_MS } from '../../shared/history';
 import { HISTORY_DAYS } from '../../shared/schema';
 import { errMsg, fetchJson } from '../lib/http';
 import { log } from '../lib/log';
-import { ES_BASE_URL } from '../es';
+import { ES_BASE_URL } from '../es/fuels';
 import { parseEsResponse, type EsResponse } from '../es/parse';
 import { emptySeries, type History } from './store';
 
@@ -52,7 +52,7 @@ export function addDay(h: History, day: number, prices: DayPrices): void {
  * hier, puis on remonte dans le passé. Au premier échec la nuit s'arrête là : la période couverte
  * reste d'un seul tenant et la suite est reprise la nuit d'après.
  */
-export async function buildEsHistory(prev: History | null, today: number, get: (day: number) => Promise<DayPrices> = fetchDay): Promise<History | null> {
+export async function buildEsHistory(prev: History | null, today: number, get: (day: number) => Promise<DayPrices> = fetchDay, max = ES_DAYS_PER_NIGHT): Promise<History | null> {
   const oldest = today - HISTORY_DAYS;
   const yesterday = today - 1;
   // Historique interrompu depuis plus d'un an : plus rien d'utilisable.
@@ -62,7 +62,7 @@ export async function buildEsHistory(prev: History | null, today: number, get: (
   const todo: number[] = [];
   for (let d = h.to + 1; d <= yesterday; d++) todo.push(d);
   for (let d = h.from - 1; d >= oldest; d--) todo.push(d);
-  const days = todo.slice(0, ES_DAYS_PER_NIGHT);
+  const days = todo.slice(0, max);
   let added = 0;
   try {
     for (let k = 0; k < days.length; k += PARALLEL) {

@@ -7,7 +7,9 @@ import { zoneCandidates, type PriceStats } from '../filter';
 import { euro, int } from '../format';
 import { MODE_LABELS, SEARCH_PLACEHOLDERS, defaultBrands, type Selection, type ZoneMode } from '../state';
 import { COARSE_ACCURACY_M, accuracyLabel } from '../geo';
+import { zoneLabel, type Fill } from '../fill';
 import { BrandFilter } from './BrandFilter';
+import { Calculator } from './Calculator';
 import { ZoneSearch } from './ZoneSearch';
 
 interface Props {
@@ -20,6 +22,8 @@ interface Props {
   /** Statistiques de toute la sélection (pas seulement la partie visible). */
   stats: PriceStats | null;
   shown: number;
+  fill: Fill;
+  onFill: (f: Fill) => void;
   locate: { busy: boolean; error: string | null; accuracy: number | null; run: () => void };
   expanded: boolean;
   onToggleExpanded: () => void;
@@ -36,7 +40,7 @@ const COUNTRIES: [CountryCode, string][] = [
 ];
 
 
-export function Panel({ sel, update, meta, table, zones, brandCounts, stats, shown, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
+export function Panel({ sel, update, meta, table, zones, brandCounts, stats, shown, fill, onFill, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
   const searchMode = sel.mode === 'region' || sel.mode === 'dep' || sel.mode === 'city' ? sel.mode : null;
   const candidates = useMemo(() => (searchMode ? zoneCandidates(table, zones, searchMode) : []), [table, zones, searchMode]);
   const selectedZone = candidates.find((c) => c.code === sel.zone) ?? null;
@@ -92,7 +96,7 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
       {/* Bouton pour déplier ou replier le panneau (pays, zone, marques sont dans le corps) ;
           la flèche, qui dépend du sens d'ouverture (bas sur ordinateur, haut sur mobile), est en CSS. */}
       <button type="button" class="sheet-toggle" onClick={onToggleExpanded} aria-expanded={expanded}>
-        {expanded ? 'Réduire' : `${sel.country === 'ES' ? 'Espagne' : 'France'} · zone · marques`}
+        {expanded ? 'Réduire' : `${sel.country === 'ES' ? 'Espagne' : 'France'} · zone · mon plein · marques`}
       </button>
 
       <div class="panel-body">
@@ -175,6 +179,8 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, stats, sho
             )}
           </section>
         )}
+
+        <Calculator fill={fill} onChange={onFill} stats={stats} zone={zoneLabel(sel, zones)} fuel={FUELS[sel.fuel].label} />
 
         <section aria-label="Marques">
           <h2>Marques</h2>

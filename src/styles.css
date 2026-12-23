@@ -8,6 +8,7 @@
   --accent: #0b63ce;
   --warn: #b7791f;
   --bad: #c53030;
+  --good: #137a3e;
   --shadow: 0 6px 24px rgba(15, 23, 42, 0.16);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -26,6 +27,7 @@
     --accent: #5ea3f5;
     --warn: #ecc94b;
     --bad: #fc8181;
+    --good: #5fd08a;
     --shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   }
 }
@@ -360,6 +362,71 @@ input {
   color: var(--muted);
   font-size: 0.8rem;
   white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ calculateur (D52) */
+
+.calc-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.calc-row .input-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.calc-row .input-wrap input {
+  padding-right: 12px;
+}
+
+.calc-row .sort button {
+  padding: 5px 14px;
+}
+
+.calc-result {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 8px 0 0;
+}
+
+.calc-result dt {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+
+.calc-result dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.calc p {
+  margin: 4px 0 0;
+}
+
+.calc-result .gain dd,
+.fill-line .good {
+  color: var(--good);
+}
+
+.fill-line {
+  margin: 8px 0 0;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.fill-line span {
+  display: block;
+  font-size: 0.75rem;
+}
+
+.fill-line .bad {
+  color: var(--bad);
 }
 
 /* ------------------------------------------------------------------ marques */

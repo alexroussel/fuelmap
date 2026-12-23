@@ -103,7 +103,7 @@ function pump(ctx: CanvasRenderingContext2D) {
 }
 
 /** Dessine la pastille (fond blanc + disque coloré + sigle) ; `logo` la remplace par l'image. */
-export function drawBadge(brand: string, logo?: CanvasImageSource & { width: number; height: number }): ImageData {
+function drawBadge(brand: string, logo?: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = BADGE_SIZE;
   const ctx = canvas.getContext('2d')!;
@@ -141,50 +141,66 @@ export function drawBadge(brand: string, logo?: CanvasImageSource & { width: num
       ctx.fillText(b.text, c, c + 1);
     }
   }
-  return ctx.getImageData(0, 0, BADGE_SIZE, BADGE_SIZE);
+  return canvas;
 }
 
-export const BADGE_PREFIX = 'brand-';
+/** Géométrie du marqueur, en px CSS depuis le haut de l'image. */
+export const MARKER = { width: 62, height: 78, /** rayon de l'anneau coloré */ radius: 23, /** centre du disque */ cy: 26 };
 
-/** Étiquette de prix : image SDF étirable, teintée par MapLibre selon le prix (D46). */
-export const PRICE_PILL = 'price-pill';
+export interface MarkerSpec {
+  brand: string;
+  color: string;
+  label: string;
+  /** Prix de plus de 48 h : marqueur grisé. */
+  stale: boolean;
+}
 
 /**
- * Pilule arrondie en champ de distance signée (SDF) : MapLibre peut la teindre (`icon-color`)
- * et l'étirer autour du texte (`icon-text-fit`). Encodage des glyphes MapLibre : bord à 0,75,
- * 8 px de distance couverts de part et d'autre.
+ * Marqueur complet d'une station en une seule image : disque de l'enseigne cerclé de la couleur du
+ * prix, et prix dessous. D'un seul tenant pour pouvoir empiler les stations les unes sur les
+ * autres (D50) : MapLibre dessine tous les textes d'une couche après toutes ses images.
  */
-export function pricePill(): {
-  image: { width: number; height: number; data: Uint8Array };
-  options: { pixelRatio: number; sdf: true; stretchX: [number, number][]; stretchY: [number, number][]; content: [number, number, number, number] };
-} {
-  const W = 48;
-  const H = 36;
-  const B = 4; // marge pour le dégradé de distance hors de la forme
-  const r = (H - 2 * B) / 2;
-  const data = new Uint8Array(W * H * 4);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      // Distance signée à un rectangle aux bouts arrondis (négative à l'intérieur).
-      const px = x + 0.5;
-      const py = y + 0.5;
-      const cx = Math.min(Math.max(px, B + r), W - B - r);
-      const d = Math.hypot(px - cx, py - H / 2) - r;
-      // 0,75 sur le bord, 0 à 8 px à l'extérieur (même pente que les glyphes).
-      const a = Math.round(Math.min(Math.max(255 * 0.75 * (1 - d / 8), 0), 255));
-      data[(y * W + x) * 4 + 3] = a;
-    }
-  }
-  return {
-    image: { width: W, height: H, data },
-    options: {
-      pixelRatio: PIXEL_RATIO,
-      sdf: true,
-      stretchX: [[B + r, W - B - r]],
-      stretchY: [[H / 2 - 1, H / 2 + 1]],
-      content: [B + 6, B + 3, W - B - 6, H - B - 3],
-    },
+export function drawMarker({ brand, color, label, stale }: MarkerSpec, logo?: HTMLImageElement): ImageData {
+  const { width, height, radius, cy } = MARKER;
+  const canvas = document.createElement('canvas');
+  canvas.width = width * PIXEL_RATIO;
+  canvas.height = height * PIXEL_RATIO;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.scale(PIXEL_RATIO, PIXEL_RATIO);
+  const cx = width / 2;
+  const circle = (r: number, fill: string) => {
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
   };
+  circle(radius + 2, '#ffffff');
+  circle(radius, color);
+  const badge = BADGE_SIZE / PIXEL_RATIO;
+  ctx.drawImage(drawBadge(brand, logo), cx - badge / 2, cy - badge / 2, badge, badge);
+
+  ctx.font = `700 ${label.length > 5 ? 11 : 14}px "Noto Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const pillH = 23;
+  const pillY = height - pillH - 1;
+  const pillW = Math.min(ctx.measureText(label).width + 16, width - 2);
+  ctx.beginPath();
+  ctx.roundRect(cx - pillW / 2, pillY, pillW, pillH, 6);
+  ctx.fillStyle = color;
+  ctx.fill();
+  if (stale) {
+    // Voile gris opaque plutôt que transparence : la station de derrière ne doit pas se voir au travers.
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.fillStyle = 'rgba(95, 101, 109, 0.5)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  ctx.fillStyle = stale ? 'rgba(255, 255, 255, 0.85)' : '#ffffff';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+  ctx.shadowBlur = 2;
+  ctx.fillText(label, cx, pillY + pillH / 2 + 1);
+  return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 /** Badge « ★ Moins cher » posé au-dessus de la station la moins chère de la vue. */

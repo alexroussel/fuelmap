@@ -1,5 +1,18 @@
 import type { FuelCode } from '../../shared/fuels';
 
+/** Service du ministère (D49) ; appelé par le pipeline et, en direct, par le navigateur (D51). */
+export const ES_BASE_URL = 'https://energia.serviciosmin.gob.es/ServiciosRESTCarburantes/PreciosCarburantes/';
+
+/** Identifiants `FiltroProducto` par tuile, dans le même ordre de priorité que ES_TILE_FIELDS. */
+export const ES_PRODUCTS: Partial<Record<FuelCode, string[]>> = {
+  gazole: ['4'],
+  sp95: ['1'],
+  e10: ['23'],
+  sp98: ['3'],
+  e85: ['25', '16'],
+  gplc: ['17'],
+};
+
 /**
  * Carburants espagnols -> tuiles (DECISIONS.md D14). Par ordre de priorité : pour E85, la colonne
  * « Gasolina 95 E85 » prime sur « Bioetanol » si les deux sont renseignées.

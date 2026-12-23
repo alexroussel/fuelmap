@@ -3,6 +3,7 @@ import { BRAND_BY_ID } from '../../shared/brands';
 import type { ZonesFile } from '../../shared/schema';
 import type { StationTable } from '../data';
 import { distanceKm, type PriceStats } from '../filter';
+import { fillLabel, fillResult, fillValue, type Fill } from '../fill';
 import { ago, euro, int } from '../format';
 import { STALE_MS } from '../popup/StationPopup';
 
@@ -12,6 +13,7 @@ interface Props {
   indices: Int32Array;
   fuelIndex: number;
   stats: PriceStats | null;
+  fill: Fill;
   near: { lat: number; lon: number } | null;
   onPick: (i: number) => void;
 }
@@ -30,7 +32,7 @@ export function sortStations(t: StationTable, indices: Int32Array, fi: number, b
   return rows;
 }
 
-export function ListView({ table: t, zones, indices, fuelIndex, stats, near, onPick }: Props) {
+export function ListView({ table: t, zones, indices, fuelIndex, stats, fill, near, onPick }: Props) {
   const [by, setBy] = useState<'price' | 'distance'>(near ? 'distance' : 'price');
   const [shown, setShown] = useState(PAGE);
   const sortBy = near ? by : 'price';
@@ -90,6 +92,11 @@ export function ListView({ table: t, zones, indices, fuelIndex, stats, near, onP
                 </span>
                 <span class="what">
                   {r.rupture ? <span class="rupture">Rupture</span> : <b>{euro(r.price)}</b>}
+                  {!r.rupture && (
+                    <span class="small">
+                      {fillLabel(fill)} : {fillValue(fill, fillResult(fill, r.price))}
+                    </span>
+                  )}
                   {!r.rupture && time > 0 && <span class={`muted small ${stale ? 'stale' : ''}`}>{ago(time, now).split(' — ')[0]}</span>}
                 </span>
               </button>

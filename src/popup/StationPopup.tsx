@@ -6,7 +6,9 @@ import { SERVICES, decodeServices } from '../../shared/services';
 import { fromEpochMinutes } from '../../shared/time';
 import type { StationTable } from '../data';
 import { loadDetails } from '../details';
+import { fillGain, fillLabel, fillResult, fillValue, gainText, type Fill } from '../fill';
 import { ago, euro } from '../format';
+import { liveOthers } from '../live-es';
 import { PriceHistory } from './PriceHistory';
 import { DAY_NAMES, formatDay, openState, parisClock } from '../hours';
 
@@ -17,6 +19,8 @@ interface Props {
   zones: ZonesFile;
   i: number;
   fuel: FuelCode;
+  /** Calculateur de plein (D52) : saisie, prix moyen de la zone choisie et son nom. */
+  plein: { fill: Fill; avg: number | null; zone: string } | null;
 }
 
 const SERVICE_LABEL = new Map(SERVICES.map((s) => [s.id, s.label]));
@@ -32,7 +36,7 @@ export function routeLinks(lat: number, lon: number) {
   ] as const;
 }
 
-export function StationPopup({ table: t, zones, i, fuel }: Props) {
+export function StationPopup({ table: t, zones, i, fuel, plein }: Props) {
   const [detail, setDetail] = useState<StationDetail | null>(null);
   const [failed, setFailed] = useState(false);
   const zone = t.zones[t.zone[i]!]!;
@@ -56,6 +60,12 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
   const today = parisClock(now).day;
   const services = decodeServices(t.services[i]!);
   const name = detail?.name && detail.name.toLowerCase() !== brand.toLowerCase() ? detail.name : null;
+
+  const fi = t.fuels.indexOf(fuel);
+  const current = t.ruptTemp[i]! & (1 << fi) ? NaN : t.price[fi]![i]!;
+  const gain = plein?.avg && !Number.isNaN(current) ? fillGain(plein.fill, current, plein.avg) : null;
+
+  const other = (t.country === 'ES' ? liveOthers(id) : undefined) ?? detail?.other;
 
   const rows = t.fuels.map((f, fi) => {
     const bit = 1 << fi;
@@ -107,16 +117,24 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
       <table class="prices">
         <tbody>{rows}</tbody>
       </table>
-      {t.country === 'ES' && (
-        <p class="muted small es-note">
-          Espagne : le ministère publie une seule heure pour tout le flux (voir le bandeau), ni l'heure de chaque prix ni les
-          ruptures — non communiquées.
+      {plein && gain !== null && (
+        <p class="fill-line">
+          {fillLabel(plein.fill)} de {FUELS[fuel].label} : <b>{fillValue(plein.fill, fillResult(plein.fill, current))}</b>
+          <span class={gain >= 0.005 ? 'good' : gain <= -0.005 ? 'bad' : ''}>
+            {gainText(plein.fill, gain)} ({plein.zone})
+          </span>
         </p>
       )}
-      {detail?.other?.length ? (
+      {t.country === 'ES' && (
+        <p class="muted small es-note">
+          Espagne : l'heure indiquée est celle du relevé du ministère, pas celle du changement de prix. Les ruptures ne sont pas
+          communiquées.
+        </p>
+      )}
+      {other?.length ? (
         <table class="prices other">
           <tbody>
-            {detail.other.map(([label, p, tm]) => (
+            {other.map(([label, p, tm]) => (
               <tr key={label}>
                 <th>{label}</th>
                 <td class="price">{euro(p / 1000)}</td>
@@ -133,7 +151,7 @@ export function StationPopup({ table: t, zones, i, fuel }: Props) {
         zone={zone}
         id={id}
         fuel={fuel}
-        price={t.ruptTemp[i]! & (1 << t.fuels.indexOf(fuel)) ? NaN : t.price[t.fuels.indexOf(fuel)]![i]!}
+        price={current}
       />
 
       {detail?.hours && (

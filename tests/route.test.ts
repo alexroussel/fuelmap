@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { StationTable } from '../src/data';
 import { DEFAULT_TRIP, detours, tripLabel } from '../src/detour';
 import type { Fill } from '../src/fill';
-import { MAX_ROUTED, loadRoads, parseTable, roadsFor, routeCandidates, tableUrl, type Roads } from '../src/route';
+import { MAX_ROUTED, loadRoads, parseTable, roadsFor, roundPoint, routeCandidates, tableUrl, type Roads } from '../src/route';
 
 const L: Fill = { by: 'liters', liters: 50, euros: 60 };
 const near = { lat: 45.123456, lon: 5.987654 };
@@ -25,8 +25,15 @@ describe('distances par la route (D56)', () => {
     expect(url).toContain('/driving/5.988,45.123;5.98765,');
     expect(url).not.toContain('45.1234');
   });
+  it('même demande pour deux positions de la même case, quel que soit leur ordre de distance', () => {
+    const t = { ...table([{ km: 1, price: 1.8 }, { km: -1, price: 1.7 }]), id: Int32Array.of(9, 4) } as StationTable;
+    const url = (p: typeof near) => tableUrl(t, roundPoint(p), routeCandidates(t, 0, [0, 1], roundPoint(p)));
+    const [a, b] = [{ lat: 45.1226, lon: near.lon }, { lat: 45.1234, lon: near.lon }];
+    expect(url(a)).toBe(url(b));
+    expect(routeCandidates(t, 0, [0, 1], roundPoint(a))).toEqual([1, 0]); // ordre des identifiants
+  });
   it('stations : ruptures exclues, plafond avec les plus proches et les moins chères', () => {
-    expect(routeCandidates(table([{ km: 2, price: 1.8 }, { km: 1, price: 1.9 }, { km: 1, price: 1, rupt: true }, { km: 1, price: NaN }]), 0, [0, 1, 2, 3], near)).toEqual([1, 0]);
+    expect(routeCandidates(table([{ km: 2, price: 1.8 }, { km: 1, price: 1.9 }, { km: 1, price: 1, rupt: true }, { km: 1, price: NaN }]), 0, [0, 1, 2, 3], near)).toEqual([0, 1]);
     const many = table(Array.from({ length: 200 }, (_, i) => ({ km: 1 + i / 10, price: i === 199 ? 1.5 : 1.8 })));
     const c = routeCandidates(many, 0, Array.from({ length: 200 }, (_, i) => i), near);
     expect(c).toHaveLength(MAX_ROUTED);

@@ -12,6 +12,14 @@ const MOVED_KM = 0.2;
 const MIN_INTERVAL_MS = 1100;
 const TIMEOUT_MS = 25_000;
 
+/**
+ * Départ envoyé : 3 décimales, une centaine de mètres. Le choix et l'ordre des stations demandées ne
+ * doivent dépendre que de ce point : triées ou coupées selon la position exacte, elles la trahiraient.
+ */
+export const roundPoint = (p: { lat: number; lon: number }) => ({ lat: Math.round(p.lat * 1000) / 1000, lon: Math.round(p.lon * 1000) / 1000 });
+/** Ajouté au rayon autour du point arrondi pour couvrir toutes les stations du rayon exact. */
+export const ROUND_MARGIN_KM = 0.1;
+
 export interface Leg {
   km: number;
   min: number;
@@ -26,7 +34,7 @@ export interface Roads {
 
 /**
  * Stations à calculer : toutes si elles tiennent en une demande, sinon les plus proches et les moins
- * chères. Ne dépend ni du volume ni de la consommation, pour ne pas redemander à chaque saisie.
+ * chères ; dans l'ordre des identifiants. `near` est le point arrondi. Ne dépend ni du volume ni de la consommation, pour ne pas redemander à chaque saisie.
  */
 export function routeCandidates(t: StationTable, fi: number, indices: ArrayLike<number>, near: { lat: number; lon: number }): number[] {
   const bit = 1 << fi;
@@ -35,9 +43,10 @@ export function routeCandidates(t: StationTable, fi: number, indices: ArrayLike<
     .filter((i) => !Number.isNaN(col[i]!) && !(t.ruptTemp[i]! & bit))
     .map((i) => ({ i, d: distanceKm(near.lat, near.lon, t.lat[i]!, t.lon[i]!) }))
     .sort((a, b) => a.d - b.d);
-  if (all.length <= MAX_ROUTED) return all.map((x) => x.i);
+  const byId = (xs: { i: number }[]) => xs.map((x) => x.i).sort((a, b) => t.id[a]! - t.id[b]!);
+  if (all.length <= MAX_ROUTED) return byId(all);
   const cheap = all.slice(NEAREST).sort((a, b) => col[a.i]! - col[b.i]! || a.d - b.d);
-  return [...all.slice(0, NEAREST), ...cheap.slice(0, MAX_ROUTED - NEAREST)].map((x) => x.i);
+  return byId([...all.slice(0, NEAREST), ...cheap.slice(0, MAX_ROUTED - NEAREST)]);
 }
 
 /** Trajets connus pour ces stations, ou null s'il en manque ou si l'on s'est déplacé : on reste alors à l'estimation. */
@@ -46,7 +55,6 @@ export function roadsFor(r: Roads | null, t: StationTable, near: { lat: number; 
   return cands.length && cands.every((i) => r.legs.has(t.id[i]!)) ? r : null;
 }
 
-/** Départ arrondi à 3 décimales (une centaine de mètres) : la position exacte n'est pas envoyée. */
 export function tableUrl(t: StationTable, near: { lat: number; lon: number }, cands: number[]): string {
   const points = [`${near.lon.toFixed(3)},${near.lat.toFixed(3)}`, ...cands.map((i) => `${t.lon[i]!.toFixed(5)},${t.lat[i]!.toFixed(5)}`)];
   return `${TABLE_URL}${points.join(';')}?sources=0&annotations=distance,duration`;

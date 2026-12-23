@@ -5,7 +5,7 @@ import { loadJson, loadMeta, loadStations, type StationTable } from './data';
 import { bounds, filterStations, priceStats, zonePredicate, type PriceStats } from './filter';
 import { readFill, saveFill, zoneLabel, type Fill } from './fill';
 import { detours, readTrip, saveTrip, type Trip } from './detour';
-import { loadRoads, roadsFor, routeCandidates, type Roads } from './route';
+import { ROUND_MARGIN_KM, loadRoads, roadsFor, roundPoint, routeCandidates, type Roads } from './route';
 import { euro, int } from './format';
 import { locateBest } from './geo';
 import { ListView } from './list/ListView';
@@ -153,7 +153,12 @@ export function App() {
 
   // Coût trajet compris (D55), seulement quand la position est connue.
   const near = sel.mode === 'near' ? sel.near : null;
-  const candidates = useMemo(() => (current && filtered && near ? routeCandidates(current.table, fuelIndex, filtered.indices, near) : []), [current, filtered, fuelIndex, near]);
+  const candidates = useMemo(() => {
+    if (!current || !near) return [];
+    const from = roundPoint(near);
+    const around = filterStations(current.table, current.zones, { ...sel, near: from, radiusKm: sel.radiusKm + ROUND_MARGIN_KM }, now);
+    return routeCandidates(current.table, fuelIndex, around.indices, from);
+  }, [current, sel, now, fuelIndex, near]);
   const roads = current && near ? roadsFor(roadData, current.table, near, candidates) : null;
   const trips = useMemo(
     () => (current && filtered && near ? detours(current.table, fuelIndex, filtered.indices, near, fill, trip, roads) : null),

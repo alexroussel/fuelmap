@@ -384,7 +384,7 @@ Repris dans la popup (carburant choisi, écart avec la moyenne) et sur chaque li
 
 - La **moyenne** est celle de la sélection (zone, marques, carburant), nommée à côté du résultat ;
   pas celle de l'écran, qui changerait à chaque déplacement.
-- Le trajet jusqu'à la station n'est pas compté : c'est l'étape « rentabilité du détour ».
+- Le trajet jusqu'à la station est compté à part (D55).
 
 ## D53 — Filtres avancés
 
@@ -422,6 +422,37 @@ classement. Marques et filtres s'appliquent à la carte et au classement.
 - **Frontière** : stations à moins de 30 km de l'autre pays (distance aux contours des provinces ou
   départements voisins), toutes marques. Les prix espagnols des 5 provinces sont relus en direct si
   besoin (D51). Le trajet n'est pas compté.
+
+## D55 — Rentabilité du détour
+
+En mode « Autour de moi », « Mon plein » donne la station la plus avantageuse une fois compté le
+carburant pour y aller, comparée à la plus proche. Repris dans la popup, et en tri « Trajet compris »
+dans la liste. Consommation (6,5 L/100 km par défaut) et aller / aller-retour gardés sur l'appareil.
+
+- **Distance estimée** par défaut : vol d'oiseau × 1,3, sans envoyer la position. L'écran affiche « ≈ ».
+  La distance par la route se demande d'un clic (D56).
+- **Carburant du trajet au prix de la station**, puisqu'on l'y rachète. Volume : il s'ajoute au
+  coût ; montant : il se retire des litres.
+- **Aller seul par défaut**, comme dans la demande de départ ; l'aller-retour est à un clic.
+- **Comparé à la plus proche ayant un prix** dans la sélection (rayon, marques, filtres), ruptures exclues.
+- Péages, temps et usure ne sont pas comptés.
+
+## D56 — Distances par la route, sur demande
+
+Le bouton « Calculer par la route » remplace l'estimation de D55 par les distances et durées du
+serveur OSRM de FOSSGIS (gratuit, sans clé, France et Espagne, toutes les stations en une demande).
+
+- **Seulement au clic** : le service reçoit la position et journalise les demandes. Le bouton le dit,
+  la position est arrondie à 3 décimales (environ 100 m), rien n'est gardé en cache ni enregistré.
+- **99 stations au plus** par demande ; au-delà, les 40 plus proches et les 59 moins chères. Une
+  station sans trajet connu garde son estimation (« ≈ ») et ne peut pas être « la plus rentable ».
+- **Réutilisé** tant qu'on reste à moins de 200 m et que toutes les stations sont connues ; sinon
+  retour à l'estimation, avec le bouton. En cas de panne, l'estimation reste affichée.
+- **Aller-retour** = deux fois l'aller. Durées sans trafic.
+- **Mesure (4 villes, 50 L)** : même station conseillée que l'estimation à Grenoble, Brest et Mende ;
+  0,36 € d'écart au plus à Toulouse. L'écart avec « la plus proche » peut en revanche beaucoup changer.
+- **Conditions de FOSSGIS** : une demande par seconde, usage modéré, mention d'OpenStreetMap et lien
+  « corriger la carte » (faits) ; un e-mail de contact visible sur le site (**manquant** : publié sans, choix utilisateur du 23/12).
 
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

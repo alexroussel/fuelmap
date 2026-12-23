@@ -12,12 +12,12 @@ export interface Fill {
 export const DEFAULT_FILL: Fill = { by: 'liters', liters: 50, euros: 50 };
 export const MAX_FILL = 1000;
 
-/** "42,5" -> 42.5 ; null si vide, nul, négatif, illisible ou au-delà de MAX_FILL. */
-export function parseAmount(s: string): number | null {
+/** "42,5" -> 42.5 ; null si vide, nul, négatif, illisible ou au-delà de `max`. */
+export function parseAmount(s: string, max = MAX_FILL): number | null {
   const v = s.trim().replace(',', '.');
   if (!/^\d+(\.\d*)?$|^\.\d+$/.test(v)) return null;
   const n = Number(v);
-  return n > 0 && n <= MAX_FILL ? n : null;
+  return n > 0 && n <= max ? n : null;
 }
 
 /**
@@ -39,12 +39,15 @@ export const fillLabel = (f: Fill) => (f.by === 'liters' ? `${num(f.liters, 0)} 
 /** "92,75 €" / "26,95 L" : un résultat ou un gain. */
 export const fillValue = (f: Fill, v: number) => `${num(v, 2)} ${f.by === 'liters' ? '€' : 'L'}`;
 
-/** "3,20 € de moins que la moyenne" ; un écart qui s'arrondit à zéro est « au prix moyen ». */
-export function gainText(f: Fill, gain: number): string {
-  if (Math.abs(gain) < 0.005) return 'au prix moyen';
+/** "3,20 € de moins <ref>" ; `equal` quand l'écart s'arrondit à zéro. */
+export function gapText(f: Fill, gain: number, equal: string, ref: string): string {
+  if (Math.abs(gain) < 0.005) return equal;
   const less = (gain > 0) === (f.by === 'liters');
-  return `${fillValue(f, Math.abs(gain))} de ${less ? 'moins' : 'plus'} que la moyenne`;
+  return `${fillValue(f, Math.abs(gain))} de ${less ? 'moins' : 'plus'} ${ref}`;
 }
+
+/** "3,20 € de moins que la moyenne". */
+export const gainText = (f: Fill, gain: number) => gapText(f, gain, 'au prix moyen', 'que la moyenne');
 
 /** Zone sur laquelle porte la moyenne, telle qu'affichée : "France", "Tarn", "10 km autour de moi". */
 export function zoneLabel(sel: Selection, z: ZonesFile): string {

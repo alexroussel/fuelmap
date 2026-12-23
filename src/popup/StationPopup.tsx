@@ -7,6 +7,7 @@ import { fromEpochMinutes } from '../../shared/time';
 import type { StationTable } from '../data';
 import { loadDetails } from '../details';
 import { fillGain, fillLabel, fillResult, fillValue, gainText, type Fill } from '../fill';
+import { detourText, tripLabel, type Detours } from '../detour';
 import { ago, euro } from '../format';
 import { liveOthers } from '../live-es';
 import { PriceHistory } from './PriceHistory';
@@ -19,8 +20,8 @@ interface Props {
   zones: ZonesFile;
   i: number;
   fuel: FuelCode;
-  /** Calculateur de plein (D52) : saisie, prix moyen de la zone choisie et son nom. */
-  plein: { fill: Fill; avg: number | null; zone: string } | null;
+  /** Calculateur de plein (D52) : saisie, prix moyen de la zone choisie et son nom ; coûts trajet compris (D55). */
+  plein: { fill: Fill; avg: number | null; zone: string; detours: Detours | null } | null;
 }
 
 const SERVICE_LABEL = new Map(SERVICES.map((s) => [s.id, s.label]));
@@ -64,6 +65,8 @@ export function StationPopup({ table: t, zones, i, fuel, plein }: Props) {
   const fi = t.fuels.indexOf(fuel);
   const current = t.ruptTemp[i]! & (1 << fi) ? NaN : t.price[fi]![i]!;
   const gain = plein?.avg && !Number.isNaN(current) ? fillGain(plein.fill, current, plein.avg) : null;
+
+  const detour = plein?.detours?.byStation.get(i);
 
   const other = (t.country === 'ES' ? liveOthers(id) : undefined) ?? detail?.other;
 
@@ -122,6 +125,15 @@ export function StationPopup({ table: t, zones, i, fuel, plein }: Props) {
           {fillLabel(plein.fill)} de {FUELS[fuel].label} : <b>{fillValue(plein.fill, fillResult(plein.fill, current))}</b>
           <span class={gain >= 0.005 ? 'good' : gain <= -0.005 ? 'bad' : ''}>
             {gainText(plein.fill, gain)} ({plein.zone})
+          </span>
+        </p>
+      )}
+      {plein?.detours && detour && (
+        <p class="fill-line">
+          Trajet compris ({tripLabel(detour)}) : <b>{fillValue(plein.fill, detour.result)}</b>
+          <span class={detour.gain > 0 ? 'good' : detour.gain < 0 ? 'bad' : ''}>
+            {i === plein.detours.nearest.i ? 'station la plus proche' : detourText(plein.fill, detour.gain)}
+            {i === plein.detours.best.i ? ' · la plus rentable' : ''}
           </span>
         </p>
       )}

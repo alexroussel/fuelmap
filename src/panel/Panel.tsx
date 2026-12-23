@@ -12,6 +12,8 @@ import { activeCount } from '../advanced';
 import { AdvancedFilters } from './AdvancedFilters';
 import { BrandFilter } from './BrandFilter';
 import { Calculator } from './Calculator';
+import { DetourCalc } from './DetourCalc';
+import type { Detours, Trip } from '../detour';
 import { ZoneSearch } from './ZoneSearch';
 
 interface Props {
@@ -27,6 +29,11 @@ interface Props {
   shown: number;
   fill: Fill;
   onFill: (f: Fill) => void;
+  trip: Trip;
+  onTrip: (t: Trip) => void;
+  detours: Detours | null;
+  road: { busy: boolean; error: string | null; run: () => void };
+  onPick: (i: number) => void;
   locate: { busy: boolean; error: string | null; accuracy: number | null; run: () => void };
   expanded: boolean;
   onToggleExpanded: () => void;
@@ -43,7 +50,7 @@ const COUNTRIES: [CountryCode, string][] = [
 ];
 
 
-export function Panel({ sel, update, meta, table, zones, brandCounts, unknownHours, stats, shown, fill, onFill, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
+export function Panel({ sel, update, meta, table, zones, brandCounts, unknownHours, stats, shown, fill, onFill, trip, onTrip, detours, onPick, road, locate, expanded, onToggleExpanded, view, onView, freshness, onAbout }: Props) {
   const filters = activeCount(sel.filters, sel.country);
   const searchMode = sel.mode === 'region' || sel.mode === 'dep' || sel.mode === 'city' ? sel.mode : null;
   const candidates = useMemo(() => (searchMode ? zoneCandidates(table, zones, searchMode) : []), [table, zones, searchMode]);
@@ -187,7 +194,13 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, unknownHou
           </section>
         )}
 
-        <Calculator fill={fill} onChange={onFill} stats={stats} zone={zoneLabel(view === 'stats' ? { ...sel, mode: 'country', zone: null } : sel, zones)} fuel={FUELS[sel.fuel].label} />
+        <Calculator fill={fill} onChange={onFill} stats={stats} zone={zoneLabel(view === 'stats' ? { ...sel, mode: 'country', zone: null } : sel, zones)} fuel={FUELS[sel.fuel].label}>
+          {view === 'stats' ? null : sel.mode === 'near' && sel.near ? (
+            <DetourCalc table={table} zones={zones} fill={fill} trip={trip} onTrip={onTrip} detours={detours} onPick={onPick} road={road} />
+          ) : (
+            <p class="small muted">Pour compter le trajet jusqu'à la station, choisissez « Autour de moi ».</p>
+          )}
+        </Calculator>
 
         <AdvancedFilters country={sel.country} value={sel.filters} onChange={(filters) => update({ filters })} unknown={unknownHours} />
 

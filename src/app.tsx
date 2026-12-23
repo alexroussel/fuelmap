@@ -4,6 +4,8 @@ import { paths, type CountryCode, type CountryMeta, type Meta, type ZonesFile } 
 import { loadJson, loadMeta, loadStations, type StationTable } from './data';
 import { bounds, filterStations, priceStats, zonePredicate, type PriceStats } from './filter';
 import { readFill, saveFill, zoneLabel, type Fill } from './fill';
+import { detours, readTrip, saveTrip, type Trip } from './detour';
+import { loadRoads, roadsFor, routeCandidates, type Roads } from './route';
 import { euro, int } from './format';
 import { locateBest } from './geo';
 import { ListView } from './list/ListView';
@@ -69,6 +71,10 @@ export function App() {
   const [folded, setFolded] = useState(() => readFolded());
   const [fill, setFill] = useState<Fill>(readFill);
   useEffect(() => saveFill(fill), [fill]);
+  const [trip, setTrip] = useState<Trip>(readTrip);
+  useEffect(() => saveTrip(trip), [trip]);
+  const [roadData, setRoadData] = useState<Roads | null>(null);
+  const [roadState, setRoadState] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null });
   const [view, setView] = useState<'map' | 'list' | 'stats'>('map');
   const [focus, setFocus] = useState<{ i: number } | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
@@ -145,10 +151,31 @@ export function App() {
     return b ? { bounds: b, maxZoom: sel.mode === 'city' ? 13 : 11 } : null;
   }, [current?.zones, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
 
+  // Coût trajet compris (D55), seulement quand la position est connue.
+  const near = sel.mode === 'near' ? sel.near : null;
+  const candidates = useMemo(() => (current && filtered && near ? routeCandidates(current.table, fuelIndex, filtered.indices, near) : []), [current, filtered, fuelIndex, near]);
+  const roads = current && near ? roadsFor(roadData, current.table, near, candidates) : null;
+  const trips = useMemo(
+    () => (current && filtered && near ? detours(current.table, fuelIndex, filtered.indices, near, fill, trip, roads) : null),
+    [current, filtered, fuelIndex, near, fill, trip, roads],
+  );
+  // Distances par la route (D56) : seulement au clic, jamais enregistrées.
+  const runRoad = () => {
+    if (!current || !near || !candidates.length || roadState.busy) return;
+    setRoadState({ busy: true, error: null });
+    loadRoads(current.table, near, candidates)
+      .then((r) => {
+        // Au même endroit, garde les trajets déjà calculés (autre carburant, autre rayon).
+        setRoadData((old) => (old && roadsFor(old, current.table, near, candidates.filter((i) => old.legs.has(current.table.id[i]!))) ? { ...r, from: old.from, legs: new Map([...old.legs, ...r.legs]) } : r));
+        setRoadState({ busy: false, error: null });
+      })
+      .catch((e: unknown) => setRoadState({ busy: false, error: e instanceof Error ? e.message : String(e) }));
+  };
+
   // Plein affiché dans la popup : nouvel objet quand la saisie, la moyenne ou la zone change.
   // En-tête et calculateur du panneau : même périmètre que la vue affichée.
   const panelStats = useMemo(() => (current && national ? priceStats(current.table, fuelIndex, national) : stats), [current, national, fuelIndex, stats]);
-  const plein = useMemo(() => (current ? { fill, avg: stats?.avg ?? null, zone: zoneLabel(sel, current.zones) } : null), [fill, stats, sel, current?.zones]);
+  const plein = useMemo(() => (current ? { fill, avg: stats?.avg ?? null, zone: zoneLabel(sel, current.zones), detours: trips } : null), [fill, stats, sel, current?.zones, trips]);
 
   const runLocate = () => {
     stopLocate.current?.();
@@ -285,7 +312,8 @@ export function App() {
           fuelIndex={fuelIndex}
           stats={stats}
           fill={fill}
-          near={sel.mode === 'near' ? sel.near : null}
+          near={near}
+          detours={trips}
           onPick={pick}
         />
       )}
@@ -318,6 +346,11 @@ export function App() {
         shown={(national ?? filtered.indices).length}
         fill={fill}
         onFill={setFill}
+        trip={trip}
+        onTrip={setTrip}
+        detours={trips}
+        onPick={pick}
+        road={{ ...roadState, run: runRoad }}
         locate={{ ...locate, run: runLocate }}
         expanded={mobile ? expanded : !folded}
         onToggleExpanded={() => (mobile ? setExpanded((e) => !e) : setFolded((f) => saveFolded(!f)))}

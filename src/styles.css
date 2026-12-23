@@ -429,6 +429,75 @@ input {
   color: var(--bad);
 }
 
+/* Rentabilité du détour (D55) */
+
+.detour {
+  margin-top: 12px;
+}
+
+.detour h3 {
+  margin: 0 0 6px;
+  font-size: 0.85rem;
+}
+
+.detour .use {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.detour .sort button {
+  padding: 5px 10px;
+}
+
+.road-btn {
+  margin-top: 8px;
+  padding: 5px 10px;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.road-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.detour .best {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  color: inherit;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.detour .best > span > * {
+  display: block;
+}
+
+.detour .best > span:last-child {
+  text-align: right;
+}
+
+.detour .good {
+  color: var(--good);
+}
+
 /* ------------------------------------------------------------------ filtres avancés (D53) */
 
 .filters-head {

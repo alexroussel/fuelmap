@@ -76,7 +76,7 @@ export function About({ open, onClose, meta }: Props) {
           domaine public.
         </li>
         <li>
-          <b>Fond de carte</b> : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap.
+          <b>Fond de carte</b> : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap. Trajets par la route : OSRM, serveur de FOSSGIS.
         </li>
       </ul>
 
@@ -98,10 +98,18 @@ export function About({ open, onClose, meta }: Props) {
       <ul>
         <li>Aucun compte, aucun cookie, aucune mesure d'audience.</li>
         <li>
-          « Autour de moi » utilise la position de l'appareil uniquement dans le navigateur : elle n'est envoyée à aucun serveur, ni
-          enregistrée, ni mise dans l'adresse de la page.
+          « Autour de moi » utilise la position de l'appareil dans le navigateur : elle n'est ni enregistrée, ni mise dans l'adresse
+          de la page, ni envoyée à un serveur, sauf si vous touchez « Calculer par la route ».
         </li>
-        <li>Votre sélection (pays, zone, carburant, marques) est mémorisée sur cet appareil seulement.</li>
+        <li>
+          « Calculer par la route » envoie votre position, arrondie à environ 100 m, et celles des stations proches au serveur
+          d'itinéraires de l'association FOSSGIS, qui garde un journal des demandes (
+          <a href="https://www.fossgis.de/datenschutzerklärung" target="_blank" rel="noopener noreferrer">
+            confidentialité, en allemand
+          </a>
+          ).
+        </li>
+        <li>Votre sélection (pays, zone, carburant, marques), votre plein et votre consommation sont mémorisés sur cet appareil seulement.</li>
         <li>
           Le bouton « Rafraîchir en direct » interroge l'API officielle du ministère avec les limites de la zone affichée. Le fond
           de carte est chargé depuis OpenFreeMap.

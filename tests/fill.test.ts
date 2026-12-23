@@ -8,7 +8,7 @@ const E: Fill = { ...L, by: 'euros' };
 
 describe('calculateur de plein (D52)', () => {
   it('saisie : virgule ou point, bornes, texte refusé', () => {
-    expect(['50', '42,5', '42.5', ' 7, '].map(parseAmount)).toEqual([50, 42.5, 42.5, 7]);
+    expect(['50', '42,5', '42.5', ' 7, '].map((s) => parseAmount(s))).toEqual([50, 42.5, 42.5, 7]);
     for (const s of ['', '0', '-5', 'abc', '1e3', '1001', '1,2,3']) expect(parseAmount(s)).toBeNull();
   });
   it('volume -> coût, moins cher = économie', () => {

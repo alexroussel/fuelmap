@@ -237,6 +237,7 @@ Symptôme : la position semblait déduite de l'adresse IP. La demande était fai
 - **Nouvelle demande** : `watchPosition` en haute précision (GPS), sans cache (`maximumAge: 0`).
 - **Affinage** : chaque position nettement plus précise (incertitude au moins 30 % plus faible) remplace la précédente. Le suivi s'arrête à 50 m de précision ou au bout de 20 s, ou si l'on quitte le mode.
 - **Affichage** : le panneau indique « Position ± 25 m » (ou « affinage… »). Au-delà de 1 km, un message conseille d'activer la localisation précise ou le GPS. La carte montre un point bleu et le cercle d'incertitude.
+- **iPhone (retour utilisateur, 23/12)** : le délai de 20 s courait pendant la demande d'autorisation et pouvait finir sans aucun message ; la moindre erreur passagère arrêtait tout. L'affinage se compte désormais à partir de la première position, les erreurs autres qu'un refus sont réessayées (4 essais), une position réseau est demandée en secours après 8 s ou à la première erreur, et un échec affiche toujours un message (60 s au plus). Un refus sur iPhone ou iPad indique les réglages à ouvrir. Non reproduit sur un vrai iPhone.
 - **Limite** : sur un ordinateur sans GPS, le navigateur ne peut fournir qu'une position réseau. Le message de précision le rend visible.
 
 ## D44 — Toutes les enseignes par défaut, marqueurs avec enseigne et prix dessous (retour utilisateur, 17/12)

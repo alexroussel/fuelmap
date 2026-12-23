@@ -8,7 +8,7 @@ import { paths } from '../shared/schema';
 import { ES_DAYS_PER_NIGHT, addDay, buildEsHistory, esDate, type DayPrices } from '../pipeline/history/es';
 import { AnnualParser, parseZipStream } from '../pipeline/history/fr';
 import { decodeHistory, emptySeries, encodeHistory, loadHistory, publishHistory, saveHistory, type History } from '../pipeline/history/store';
-import { priceTicks } from '../src/popup/PriceHistory';
+import { priceTicks } from '../src/PriceChart';
 
 const D = dayOf('2026-03-10');
 const XML = `<?xml version="1.0" encoding="ISO-8859-1"?><pdv_liste>

@@ -926,6 +926,11 @@ input {
   padding: 16px 20px 32px;
 }
 
+/* Les commandes de la carte ne passent pas devant la liste ni les statistiques. */
+.app:has(.list-view) .maplibregl-control-container {
+  display: none;
+}
+
 .list-head {
   display: flex;
   justify-content: space-between;
@@ -1027,6 +1032,142 @@ input {
   border-radius: 10px;
   background: var(--surface);
   cursor: pointer;
+}
+
+/* ------------------------------------------------------------------ statistiques (D54) */
+
+.stats > * {
+  max-width: 760px;
+}
+
+.stats h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.stats h3 {
+  margin: 26px 0 6px;
+  font-size: 0.95rem;
+}
+
+.stats p {
+  margin: 4px 0;
+}
+
+.stats-readout {
+  min-height: 2.6em;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.choropleth {
+  --no-data: color-mix(in srgb, var(--muted) 30%, var(--bg));
+  position: relative;
+}
+
+.choropleth > svg {
+  display: block;
+  width: 100%;
+  max-height: 68vh;
+}
+
+.choropleth path {
+  stroke: var(--bg);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+
+.choropleth path.selected {
+  stroke: var(--text);
+  stroke-width: 2.5;
+}
+
+.choropleth figure {
+  position: absolute;
+  margin: 0;
+  left: 0;
+  bottom: 0;
+  width: 20%;
+}
+
+.choropleth.fr figure {
+  top: 0;
+  bottom: auto;
+  width: 15%;
+}
+
+.choropleth figure svg {
+  display: block;
+  width: 100%;
+}
+
+.choropleth figcaption {
+  font-size: 0.7rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.stats-legend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-legend i {
+  width: 120px;
+  height: 8px;
+  border-radius: 4px;
+}
+
+.stats-legend .none {
+  width: 14px;
+  height: 14px;
+  margin-left: 10px;
+  background: color-mix(in srgb, var(--muted) 30%, var(--bg));
+}
+
+.border-cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.border-cards > div {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.border-cards dt {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.border-cards dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.border-cards dd.small {
+  font-weight: 400;
+}
+
+.border-cards .good {
+  color: var(--good);
+}
+
+.border-cards .bad {
+  color: var(--bad);
+}
+
+.stats .history svg text {
+  font-size: 11px;
 }
 
 /* ------------------------------------------------------------------ mobile : panneau en feuille du bas */

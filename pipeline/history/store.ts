@@ -7,6 +7,7 @@ import { clipSeries, decodeSeries, encodeSeries, type Point } from '../../shared
 import { SCHEMA_VERSION, isSafeZone, paths, type CountryCode, type HistoryFile, type StationsFile } from '../../shared/schema';
 import { errMsg, fetchRetry } from '../lib/http';
 import { log } from '../lib/log';
+import { buildTrend } from './trend';
 
 export const HISTORY_DIR = process.env.CARBU_HISTORY_DIR ?? '.history';
 
@@ -126,4 +127,15 @@ export async function publishHistory(country: CountryCode, outDir: string, zones
   await mkdir(dirname(dest), { recursive: true });
   await rm(dest, { recursive: true, force: true });
   await cp(src, dest, { recursive: true });
+
+  // Tendance nationale (D54). Accessoire : son échec ne doit pas empêcher la publication.
+  try {
+    const names = (await readdir(dest)).filter((n) => n.endsWith('.json'));
+    const files = await Promise.all(names.map(async (n) => JSON.parse(await readFile(join(dest, n), 'utf8')) as HistoryFile));
+    const current = JSON.parse(await readFile(join(outDir, paths.stations(country)), 'utf8')) as StationsFile;
+    const trend = buildTrend(files, current);
+    if (trend) await writeFile(join(outDir, paths.trend(country)), JSON.stringify(trend));
+  } catch (e) {
+    log.warn(`${country} : tendance nationale non calculée (${errMsg(e)})`);
+  }
 }

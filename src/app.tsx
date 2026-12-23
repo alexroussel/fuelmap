@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { About } from './About';
-import { paths, type CountryCode, type Meta, type ZonesFile } from '../shared/schema';
+import { paths, type CountryCode, type CountryMeta, type Meta, type ZonesFile } from '../shared/schema';
 import { loadJson, loadMeta, loadStations, type StationTable } from './data';
 import { bounds, filterStations, priceStats, zonePredicate, type PriceStats } from './filter';
 import { readFill, saveFill, zoneLabel, type Fill } from './fill';
@@ -14,6 +14,9 @@ import { RAMP_CSS } from './map/layers';
 import { Freshness, STALE_DATA_MS, type LiveState } from './panel/Freshness';
 import { Panel } from './panel/Panel';
 import { StationPopup } from './popup/StationPopup';
+import { activeCount } from './advanced';
+import { FRONTIER } from './stats/compute';
+import { StatsView } from './stats/StatsView';
 import { COUNTRY_BOUNDS, type Selection } from './state';
 import { initialSelection, persistSelection } from './urlstate';
 
@@ -48,6 +51,10 @@ interface CountryData {
 }
 
 
+const OTHER: Record<CountryCode, CountryCode> = { FR: 'ES', ES: 'FR' };
+
+const isStale = (m: CountryMeta | undefined) => !!m && Date.now() - Date.parse(m.sourceAt ?? m.fetchedAt) > STALE_DATA_MS;
+
 export function App() {
   const [meta, setMeta] = useState<Meta | null>(null);
   const [data, setData] = useState<Partial<Record<CountryCode, CountryData>>>({});
@@ -62,7 +69,7 @@ export function App() {
   const [folded, setFolded] = useState(() => readFolded());
   const [fill, setFill] = useState<Fill>(readFill);
   useEffect(() => saveFill(fill), [fill]);
-  const [view, setView] = useState<'map' | 'list'>('map');
+  const [view, setView] = useState<'map' | 'list' | 'stats'>('map');
   const [focus, setFocus] = useState<{ i: number } | null>(null);
   const [live, setLive] = useState<LiveState | null>(null);
   const [liveEs, setLiveEs] = useState<LiveState | null>(null);
@@ -89,16 +96,17 @@ export function App() {
 
   // Données du pays choisi, chargées à la demande.
   useEffect(() => {
-    if (!meta?.countries[sel.country] || data[sel.country]) return;
-    const c = sel.country;
+    // Les statistiques comparent les deux pays à la frontière.
+    const c = data[sel.country] ? OTHER[sel.country] : sel.country;
+    if (!meta?.countries[c] || data[c] || (c !== sel.country && view !== 'stats')) return;
     Promise.all([loadStations(c), loadJson<ZonesFile>(paths.zones(c))])
       .then(([table, zones]) => {
         const m = meta.countries[c]!;
         if (c === 'ES') stampTimes(table, Date.parse(m.sourceAt ?? m.fetchedAt));
         setData((d) => ({ ...d, [c]: { table, zones } }));
       })
-      .catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
-  }, [meta, sel.country]);
+      .catch((e: unknown) => c === sel.country && setError(e instanceof Error ? e.message : String(e)));
+  }, [meta, sel.country, view, data]);
 
   const current = data[sel.country];
   const fuelIndex = current ? current.table.fuels.indexOf(sel.fuel) : 0;
@@ -111,6 +119,11 @@ export function App() {
     return () => clearInterval(timer);
   }, [sel.filters.open]);
   const filtered = useMemo(() => (current ? filterStations(current.table, current.zones, sel, now) : null), [current, sel, now]);
+  // Statistiques : le pays entier, avec les marques et filtres choisis.
+  const national = useMemo(
+    () => (current && view === 'stats' ? filterStations(current.table, current.zones, { ...sel, mode: 'country', zone: null }, now).indices : null),
+    [current, sel, now, view],
+  );
   const stats = useMemo(() => (current && filtered ? priceStats(current.table, fuelIndex, filtered.indices) : null), [current, filtered, fuelIndex]);
 
   // Recadrage quand la zone change (pas quand le carburant ou les marques changent). Dépend de
@@ -133,6 +146,8 @@ export function App() {
   }, [current?.zones, sel.country, sel.mode, sel.zone, sel.near, sel.radiusKm]);
 
   // Plein affiché dans la popup : nouvel objet quand la saisie, la moyenne ou la zone change.
+  // En-tête et calculateur du panneau : même périmètre que la vue affichée.
+  const panelStats = useMemo(() => (current && national ? priceStats(current.table, fuelIndex, national) : stats), [current, national, fuelIndex, stats]);
   const plein = useMemo(() => (current ? { fill, avg: stats?.avg ?? null, zone: zoneLabel(sel, current.zones) } : null), [fill, stats, sel, current?.zones]);
 
   const runLocate = () => {
@@ -204,23 +219,35 @@ export function App() {
 
   // Automatique quand les prix publiés ont plus d'une heure ; pas de lecture nationale en mode
   // « économiseur de données » (le bouton reste disponible).
+  const esStale = isStale(meta?.countries.ES);
   useEffect(() => {
-    const m = meta?.countries.ES;
-    if (sel.country !== 'ES' || !m || !current || !filtered || !viewBounds || !online) return;
-    if (Date.now() - Date.parse(m.sourceAt ?? m.fetchedAt) <= STALE_DATA_MS) return;
+    const es = data.ES?.table;
+    if ((sel.country !== 'ES' && view !== 'stats') || !esStale || !es || !viewBounds || !online) return;
     const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false;
     const timer = setTimeout(() => {
-      const units = esUnits(current.table, filtered.indices, sel.fuel, viewBounds, saveData);
-      void runSpain(units.filter((u) => (esNext.current.get(u) ?? 0) <= Date.now()));
+      const units = new Set<EsUnit>();
+      if (sel.country === 'ES' && filtered) for (const u of esUnits(es, national ?? filtered.indices, sel.fuel, viewBounds, saveData)) units.add(u);
+      // Provinces de la frontière, si le pays entier n'est pas déjà demandé.
+      if (view === 'stats' && !units.has(`fuel:${sel.fuel}`)) for (const z of FRONTIER.ES) units.add(`prov:${z}`);
+      void runSpain([...units].filter((u) => (esNext.current.get(u) ?? 0) <= Date.now()));
     }, 500);
     return () => clearTimeout(timer);
-  }, [meta, sel.country, sel.fuel, current, filtered, viewBounds, online]);
+  }, [esStale, sel.country, sel.fuel, data.ES, filtered, national, viewBounds, online, view]);
+  // Frontière : attendre que les provinces concernées soient relues.
+  const borderReady = useMemo(() => {
+    const t = data.ES?.table;
+    if (!t || !esStale) return !!t;
+    const zones = new Set(FRONTIER.ES.map((z) => t.zones.indexOf(z)));
+    const near = Array.from({ length: t.n }, (_, i) => i).filter((i) => zones.has(t.zone[i]!));
+    const at = oldestPrice(t, t.fuels.indexOf(sel.fuel), near);
+    return at === null || Date.now() - at <= 48 * 3600e3;
+  }, [data.ES, esStale, sel.fuel]);
 
   const refreshSpain = () => {
     if (!current || !filtered || !viewBounds) return;
-    void runSpain(esUnits(current.table, filtered.indices, sel.fuel, viewBounds).filter((u) => esNext.current.get(u) !== Infinity));
+    void runSpain(esUnits(current.table, national ?? filtered.indices, sel.fuel, viewBounds).filter((u) => esNext.current.get(u) !== Infinity));
   };
-  const asOf = useMemo(() => (current && filtered && sel.country === 'ES' ? oldestPrice(current.table, fuelIndex, filtered.indices) : null), [current, filtered, fuelIndex]);
+  const asOf = useMemo(() => (current && filtered && sel.country === 'ES' ? oldestPrice(current.table, fuelIndex, national ?? filtered.indices) : null), [current, filtered, national, fuelIndex]);
 
   const pick = (i: number) => {
     setView('map');
@@ -262,6 +289,23 @@ export function App() {
           onPick={pick}
         />
       )}
+      {view === 'stats' && national && (
+        <StatsView
+          key={sel.country}
+          table={current.table}
+          zones={current.zones}
+          indices={national}
+          fuel={sel.fuel}
+          fill={fill}
+          filtered={sel.brands !== 'all' || activeCount(sel.filters, sel.country) > 0}
+          tables={{ FR: data.FR?.table, ES: data.ES?.table }}
+          borderReady={borderReady}
+          onOpenZone={(zone) => {
+            update({ mode: 'dep', zone });
+            setView('map');
+          }}
+        />
+      )}
       <Panel
         sel={sel}
         update={update}
@@ -270,8 +314,8 @@ export function App() {
         zones={current.zones}
         brandCounts={filtered.brandCounts}
         unknownHours={filtered.unknownHours}
-        stats={stats}
-        shown={filtered.indices.length}
+        stats={panelStats}
+        shown={(national ?? filtered.indices).length}
         fill={fill}
         onFill={setFill}
         locate={{ ...locate, run: runLocate }}

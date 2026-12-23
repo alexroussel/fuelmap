@@ -30,8 +30,8 @@ interface Props {
   locate: { busy: boolean; error: string | null; accuracy: number | null; run: () => void };
   expanded: boolean;
   onToggleExpanded: () => void;
-  view: 'map' | 'list';
-  onView: (v: 'map' | 'list') => void;
+  view: 'map' | 'list' | 'stats';
+  onView: (v: 'map' | 'list' | 'stats') => void;
   /** Bandeau de fraîcheur des données. */
   freshness: ComponentChildren;
   onAbout: () => void;
@@ -65,6 +65,9 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, unknownHou
             </button>
             <button type="button" class={view === 'list' ? 'active' : ''} aria-pressed={view === 'list'} onClick={() => onView('list')}>
               Liste
+            </button>
+            <button type="button" class={view === 'stats' ? 'active' : ''} aria-pressed={view === 'stats'} onClick={() => onView('stats')}>
+              Stats
             </button>
           </div>
         </div>
@@ -184,7 +187,7 @@ export function Panel({ sel, update, meta, table, zones, brandCounts, unknownHou
           </section>
         )}
 
-        <Calculator fill={fill} onChange={onFill} stats={stats} zone={zoneLabel(sel, zones)} fuel={FUELS[sel.fuel].label} />
+        <Calculator fill={fill} onChange={onFill} stats={stats} zone={zoneLabel(view === 'stats' ? { ...sel, mode: 'country', zone: null } : sel, zones)} fuel={FUELS[sel.fuel].label} />
 
         <AdvancedFilters country={sel.country} value={sel.filters} onChange={(filters) => update({ filters })} unknown={unknownHours} />
 

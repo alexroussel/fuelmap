@@ -72,7 +72,8 @@ export function About({ open, onClose, meta }: Props) {
           (domaine public ; logo Campsa sous CC BY-SA 4.0).
         </li>
         <li>
-          <b>Découpage administratif</b> : API Géo (geo.api.gouv.fr), Licence Ouverte.
+          <b>Découpage administratif</b> : API Géo (geo.api.gouv.fr), Licence Ouverte. Contours des statistiques : Natural Earth,
+          domaine public.
         </li>
         <li>
           <b>Fond de carte</b> : OpenFreeMap, © OpenMapTiles, données © contributeurs OpenStreetMap.

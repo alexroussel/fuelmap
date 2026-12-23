@@ -25,6 +25,7 @@ export const paths = {
     if (!isSafeZone(zone)) throw new Error(`code de zone invalide : ${JSON.stringify(zone)}`);
     return `data/${c.toLowerCase()}/h/${zone}.json`;
   },
+  trend: (c: CountryCode) => `data/${c.toLowerCase()}/trend.json`,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -166,4 +167,17 @@ export interface HistoryFile {
    * Un prix vaut jusqu'au point suivant ; plusieurs changements le même jour : le dernier compte.
    */
   items: Record<string, Record<string, number[]>>;
+}
+
+// ---------------------------------------------------------------------------------------------
+// {fr,es}/trend.json : prix moyen national jour par jour, tiré de l'historique (D54).
+
+export interface TrendFile {
+  schema: number;
+  country: CountryCode;
+  from: number;
+  to: number;
+  fuels: FuelCode[];
+  /** Par carburant, un prix moyen par jour en millièmes d'euro (dixièmes gardés) ; 0 = trop peu de stations. */
+  avg: number[][];
 }

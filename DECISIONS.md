@@ -404,5 +404,23 @@ indique combien sont actifs. Tous les filtres actifs doivent être satisfaits. I
   heure de moins, aussi dans la popup.
 - Un lien partagé sans `filtres` n'applique pas les filtres mémorisés sur l'appareil.
 
+## D54 — Statistiques
+
+Troisième affichage, « Stats », à côté de Carte et Liste, pour le carburant choisi et tout le pays :
+carte du prix moyen par département ou province, comparaison à la frontière, tendance nationale et
+classement. Marques et filtres s'appliquent à la carte et au classement.
+
+- **Carte en SVG** plutôt qu'une couche MapLibre : elle s'affiche dans la page avec le reste, y compris
+  sur mobile. Mêmes couleurs que les stations (percentiles 5–95 des moyennes). Encarts : petite
+  couronne et Canaries.
+- **Contours** : Natural Earth, domaine public, un seul fichier pour les deux pays, au centième de
+  degré (`tools/outlines.mjs`, 34 Ko gzip, chargé à l'ouverture des statistiques).
+- **Tendance** : `trend.json`, moyenne par jour tirée de l'historique à chaque publication. Seules
+  les stations qui vendent aujourd'hui le carburant comptent ; un jour où moins de 80 % d'entre
+  elles ont un prix connu est laissé vide.
+- **Frontière** : stations à moins de 30 km de l'autre pays (distance aux contours des provinces ou
+  départements voisins), toutes marques. Les prix espagnols des 5 provinces sont relus en direct si
+  besoin (D51). Le trajet n'est pas compté.
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

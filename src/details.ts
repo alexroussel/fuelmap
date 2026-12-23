@@ -1,4 +1,4 @@
-import { paths, type CountryCode, type DetailsFile, type HistoryFile } from '../shared/schema';
+import { paths, type CountryCode, type DetailsFile, type HistoryFile, type TrendFile } from '../shared/schema';
 import { loadJson } from './data';
 
 /** Charge un fichier par zone une seule fois puis le garde en mémoire. */
@@ -22,3 +22,16 @@ export const loadDetails = zoneLoader<DetailsFile>(paths.details);
 
 /** Historique des prix d'un département / d'une province (D48). */
 export const loadHistory = zoneLoader<HistoryFile>(paths.history);
+
+const trends = new Map<CountryCode, Promise<TrendFile>>();
+
+/** Prix moyen national jour par jour (D54), chargé une fois. */
+export function loadTrend(country: CountryCode): Promise<TrendFile> {
+  let p = trends.get(country);
+  if (!p) {
+    p = loadJson<TrendFile>(paths.trend(country));
+    p.catch(() => trends.delete(country));
+    trends.set(country, p);
+  }
+  return p;
+}

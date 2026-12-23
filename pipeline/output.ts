@@ -18,6 +18,24 @@ import type { Station } from './model';
 
 const e5 = (x: number) => Math.round(x * 1e5);
 
+/** Remplit `hours` et `schedules` du fichier principal depuis les fichiers de détail (D53). */
+export function addSchedules(file: StationsFile, details: DetailsFile[]): void {
+  const items = new Map(details.flatMap((d) => Object.entries(d.items)));
+  const seen = new Map<string, number>();
+  file.schedules = [];
+  file.hours = file.id.map((id) => {
+    const days = items.get(String(id))?.hours?.days;
+    if (!days) return -1;
+    const key = JSON.stringify(days);
+    let k = seen.get(key);
+    if (k === undefined) {
+      seen.set(key, (k = seen.size));
+      file.schedules!.push(days);
+    }
+    return k;
+  });
+}
+
 export interface CountryOutput {
   stations: StationsFile;
   zones: ZonesFile;
@@ -119,10 +137,13 @@ export function buildCountryOutput(country: CountryCode, list: Station[], refs: 
     }),
   };
 
+  const detailFiles = zones.map((zone) => ({ schema: SCHEMA_VERSION, country, zone, items: details.get(zone) ?? {} }));
+  addSchedules(file, detailFiles);
+
   return {
     stations: file,
     zones: zonesFile,
-    details: zones.map((zone) => ({ schema: SCHEMA_VERSION, country, zone, items: details.get(zone) ?? {} })),
+    details: detailFiles,
     unknownServices: [...unknown],
   };
 }

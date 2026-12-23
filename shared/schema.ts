@@ -94,6 +94,10 @@ export interface StationsFile {
   /** Masques de bits par carburant (bit i = fuels[i]). */
   ruptTemp: number[];
   ruptDef: number[];
+  /** Index dans `schedules`, -1 si horaires inconnus (D53). Absents des fichiers publiés avant D53. */
+  hours?: number[];
+  /** Semaines d'horaires distinctes : beaucoup de stations ont les mêmes. */
+  schedules?: DayHours[][];
 }
 
 // ---------------------------------------------------------------------------------------------

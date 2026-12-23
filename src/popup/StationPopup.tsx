@@ -10,7 +10,7 @@ import { fillGain, fillLabel, fillResult, fillValue, gainText, type Fill } from 
 import { ago, euro } from '../format';
 import { liveOthers } from '../live-es';
 import { PriceHistory } from './PriceHistory';
-import { DAY_NAMES, formatDay, openState, parisClock } from '../hours';
+import { DAY_NAMES, formatDay, openState, parisClock, stationNow } from '../hours';
 
 export const STALE_MS = 48 * 3600e3;
 
@@ -56,8 +56,8 @@ export function StationPopup({ table: t, zones, i, fuel, plein }: Props) {
   const brand = BRAND_BY_ID.get(t.brands[t.brand[i]!]!)?.label ?? '';
   const commune = zones.communes[t.commune[i]!]?.[1];
   const flags = t.flags[i]!;
-  const state = openState(detail?.hours, now);
-  const today = parisClock(now).day;
+  const state = openState(detail?.hours, stationNow(t.country, zone, now));
+  const today = parisClock(stationNow(t.country, zone, now)).day;
   const services = decodeServices(t.services[i]!);
   const name = detail?.name && detail.name.toLowerCase() !== brand.toLowerCase() ? detail.name : null;
 

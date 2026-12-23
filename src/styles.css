@@ -429,6 +429,54 @@ input {
   color: var(--bad);
 }
 
+/* ------------------------------------------------------------------ filtres avancés (D53) */
+
+.filters-head {
+  align-items: baseline;
+}
+
+.filters-head .link {
+  font-size: 0.8rem;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.chips[hidden] {
+  display: none;
+}
+
+.chips + .chips {
+  margin-top: 6px;
+}
+
+.more-chip {
+  margin-left: auto;
+}
+
+.chips + p {
+  margin: 6px 0 0;
+}
+
+.chip {
+  padding: 6px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* ------------------------------------------------------------------ marques */
 
 .brands ul {

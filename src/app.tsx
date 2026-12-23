@@ -102,7 +102,15 @@ export function App() {
 
   const current = data[sel.country];
   const fuelIndex = current ? current.table.fuels.indexOf(sel.fuel) : 0;
-  const filtered = useMemo(() => (current ? filterStations(current.table, current.zones, sel) : null), [current, sel]);
+  // « Ouvert maintenant » : réévalué toutes les 5 minutes.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!sel.filters.open) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 5 * 60e3);
+    return () => clearInterval(timer);
+  }, [sel.filters.open]);
+  const filtered = useMemo(() => (current ? filterStations(current.table, current.zones, sel, now) : null), [current, sel, now]);
   const stats = useMemo(() => (current && filtered ? priceStats(current.table, fuelIndex, filtered.indices) : null), [current, filtered, fuelIndex]);
 
   // Recadrage quand la zone change (pas quand le carburant ou les marques changent). Dépend de
@@ -261,6 +269,7 @@ export function App() {
         table={current.table}
         zones={current.zones}
         brandCounts={filtered.brandCounts}
+        unknownHours={filtered.unknownHours}
         stats={stats}
         shown={filtered.indices.length}
         fill={fill}

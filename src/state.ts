@@ -1,5 +1,6 @@
 import type { FuelCode } from '../shared/fuels';
 import type { CountryCode } from '../shared/schema';
+import { NO_FILTERS, type Filters } from './advanced';
 
 /** Mode de zone du panneau. "near" = « Autour de moi ». */
 export type ZoneMode = 'country' | 'region' | 'dep' | 'city' | 'near';
@@ -14,6 +15,7 @@ export interface Selection {
   brands: string[] | 'all';
   near: { lat: number; lon: number } | null;
   radiusKm: number;
+  filters: Filters;
 }
 
 /**
@@ -32,6 +34,7 @@ export const DEFAULT_SELECTION: Selection = {
   brands: defaultBrands('FR'),
   near: null,
   radiusKm: 10,
+  filters: NO_FILTERS,
 };
 
 /** Libellés des modes de zone, adaptés au pays (équivalents espagnols des régions / départements / villes). */

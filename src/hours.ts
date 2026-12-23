@@ -11,6 +11,12 @@ export function parisClock(now: number): { day: number; minute: number } {
   return { day: WD[p.weekday!] ?? 0, minute: Number(p.hour) * 60 + Number(p.minute) };
 }
 
+/** Provinces des Canaries : une heure de moins qu'à Madrid et Paris. */
+const CANARIES = new Set(['35', '38']);
+
+/** Instant à passer à `openState` pour une station : décalé d'une heure aux Canaries. */
+export const stationNow = (country: string, zone: string, now: number): number => (country === 'ES' && CANARIES.has(zone) ? now - 3600e3 : now);
+
 export type OpenState = 'open' | 'closed' | 'unknown';
 
 /**

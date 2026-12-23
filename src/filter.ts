@@ -1,5 +1,6 @@
 import { fold } from '../shared/text';
 import type { ZonesFile } from '../shared/schema';
+import { advancedPredicate } from './advanced';
 import type { StationTable } from './data';
 import type { Selection } from './state';
 
@@ -49,30 +50,37 @@ export function brandPredicate(t: StationTable, sel: Selection): (i: number) => 
 export interface Filtered {
   /** Index des stations retenues : zone + marques + carburant vendu (prix connu ou rupture temporaire). */
   indices: Int32Array;
-  /** Nombre de stations de la zone par marque (pour les compteurs du filtre), tous carburants confondus. */
+  /** Nombre de stations de la zone (filtres avancés compris) par marque (pour les compteurs du filtre), tous carburants confondus. */
   brandCounts: Map<string, number>;
+  /** Stations masquées par « Ouvert maintenant » faute d'horaires (mêmes zone, marques et carburant). */
+  unknownHours: number;
 }
 
 /**
  * Stations à afficher. Une station qui ne vend pas le carburant (ni prix, ni rupture temporaire)
  * est masquée ; une rupture définitive signifie "ne vend pas".
  */
-export function filterStations(t: StationTable, z: ZonesFile, sel: Selection): Filtered {
+export function filterStations(t: StationTable, z: ZonesFile, sel: Selection, now = Date.now()): Filtered {
   const inZone = zonePredicate(t, z, sel);
   const brandOk = brandPredicate(t, sel);
+  const adv = advancedPredicate(t, sel.filters, now);
+  let unknownHours = 0;
   const fi = t.fuels.indexOf(sel.fuel);
   const bit = 1 << fi;
   const out: number[] = [];
   const brandCounts = new Map<string, number>();
   for (let i = 0; i < t.n; i++) {
     if (!inZone(i)) continue;
+    const sells = !Number.isNaN(t.price[fi]![i]!) || (t.ruptTemp[i]! & bit) !== 0;
+    if (!adv.keep(i)) {
+      if (sells && brandOk(i) && adv.unknown(i)) unknownHours++;
+      continue;
+    }
     const b = t.brands[t.brand[i]!]!;
     brandCounts.set(b, (brandCounts.get(b) ?? 0) + 1);
-    if (!brandOk(i)) continue;
-    const sells = !Number.isNaN(t.price[fi]![i]!) || (t.ruptTemp[i]! & bit) !== 0;
-    if (sells) out.push(i);
+    if (sells && brandOk(i)) out.push(i);
   }
-  return { indices: Int32Array.from(out), brandCounts };
+  return { indices: Int32Array.from(out), brandCounts, unknownHours };
 }
 
 /** Percentile (0–1) d'un tableau trié. */

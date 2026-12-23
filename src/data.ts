@@ -1,5 +1,5 @@
 import type { FuelCode } from '../shared/fuels';
-import { paths, type CountryCode, type Meta, type StationsFile } from '../shared/schema';
+import { paths, type CountryCode, type DayHours, type Meta, type StationsFile } from '../shared/schema';
 
 /** URL d'un fichier publié, relative à la page (fonctionne en sous-dossier GitHub Pages). */
 const url = (rel: string) => new URL(rel, document.baseURI).href;
@@ -33,6 +33,9 @@ export interface StationTable {
   time: Float64Array[];
   ruptTemp: Uint8Array;
   ruptDef: Uint8Array;
+  /** Index dans `schedules`, -1 si horaires inconnus. */
+  hours: Int32Array;
+  schedules: DayHours[][];
 }
 
 export function decodeStations(f: StationsFile): StationTable {
@@ -55,6 +58,8 @@ export function decodeStations(f: StationsFile): StationTable {
     time: f.time.map((col) => Float64Array.from(col, (v) => v * 60000)),
     ruptTemp: Uint8Array.from(f.ruptTemp),
     ruptDef: Uint8Array.from(f.ruptDef),
+    hours: f.hours ? Int32Array.from(f.hours) : new Int32Array(n).fill(-1),
+    schedules: f.schedules ?? [],
   };
 }
 

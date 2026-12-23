@@ -385,5 +385,24 @@ Repris dans la popup (carburant choisi, écart avec la moyenne) et sur chaque li
   pas celle de l'écran, qui changerait à chaque déplacement.
 - Le trajet jusqu'à la station n'est pas compté : c'est l'étape « rentabilité du détour ».
 
+## D53 — Filtres avancés
+
+Pastilles dans le panneau : ouvert maintenant, 24 h/24, autoroute ou hors autoroute, et 9 services.
+« Ouvert maintenant » et « 24 h/24 » tiennent sur une ligne, les autres se déplient avec « Plus », qui
+indique combien sont actifs. Tous les filtres actifs doivent être satisfaits. Ils sont dans l'URL (`filtres=ouvert,lavage`).
+
+- **Horaires dans le fichier principal** : `schedules` liste les semaines distinctes (1 691 en
+  France pour 4 305 stations, environ 14 Ko gzip) et `hours` donne l'index de chaque station. Une
+  republication d'un fichier plus ancien les reprend des fichiers de détail.
+- **« Ouvert maintenant » = on peut y faire le plein** : horaires en cours ou automate 24/24. Sans
+  horaires ni automate, la station est masquée et leur nombre est affiché. Réévalué toutes les 5 min.
+- **24 h/24 et automate CB** : un seul filtre, les deux champs du flux français désignent presque
+  les mêmes stations (5 928 et 5 975). Espagne : horaires 24 h sur les 7 jours.
+- **Services regroupés** : lavage auto ou manuel, boutique alimentaire ou non, restauration sur
+  place ou à emporter.
+- **Espagne** : ni services ni autoroutes dans le flux, filtres masqués et ignorés. Canaries : une
+  heure de moins, aussi dans la popup.
+- Un lien partagé sans `filtres` n'applique pas les filtres mémorisés sur l'appareil.
+
 ## D23 — Versions
 Node ≥ 22.12 (testé en 24.15), TypeScript 7.0, Vite 8.3, Preact 11.1, Vitest 5.1, MapLibre GL 6.16, fflate (dézippage du XML).

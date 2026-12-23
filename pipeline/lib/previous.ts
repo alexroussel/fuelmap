@@ -1,7 +1,8 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import { isSafeZone, paths, type CountryCode, type Meta, type StationsFile, type ZonesFile } from '../../shared/schema';
+import { isSafeZone, paths, type CountryCode, type DetailsFile, type Meta, type StationsFile, type ZonesFile } from '../../shared/schema';
 import { errMsg, fetchRetry } from './http';
+import { addSchedules } from '../output';
 import { log } from './log';
 
 /**
@@ -73,10 +74,17 @@ export class Previous {
       log.warn(`publication précédente ${c} : code de zone invalide, reprise annulée`);
       return false;
     }
+    const details: DetailsFile[] = [];
     for (const z of stations.zones) {
       const d = await this.read(paths.details(c, z));
       if (!d) return false;
       files.push([paths.details(c, z), d]);
+      if (!stations.hours) details.push(JSON.parse(d.toString('utf8')) as DetailsFile);
+    }
+    // Publication antérieure à D53 : horaires ajoutés au fichier principal.
+    if (!stations.hours) {
+      addSchedules(stations, details);
+      files[0]![1] = Buffer.from(JSON.stringify(stations));
     }
     for (const [rel, data] of files) {
       const file = join(this.outDir, rel);
